@@ -1,0 +1,82 @@
+# package
+
+This type create a unique group of [[variables|Variables]] and [[user defined types|User-defined-types]]. It has two main purposes:
+
+* Create a unique group of symbols to prevent name conflicts.
+* Create a group of features that can work together to resolve a same requirement.
+
+> [!IMPORTANT]
+> The packages are the only way to share declarations across [[modules|Work-with-modules]].
+
+It can be created with the `package` keyword. A package is identified by a name and store each [[user defined types|User-defined-types]] and [[global variables|Variables]]. The content of a package is defined between the `{` and `}` operators. The declarations in this block are globally attached to the package using the `@` modifier. All other declaration become local to the [[module|Work-with-modules]].
+
+```mn
+package Example {
+    @const value = 5
+}
+```
+
+A package instance work like a mix between a [[user defined type|User-defined-types]] and a [[global variable|Variables]]. It can therefore be stored in an other package.
+
+```mn
+package Example {
+    package Values {
+        @const value = 5
+    }
+}
+```
+
+Packages are global and can therefore be used from anywhere in a script once declared. A symbol defined in a package is accessible using the `.` operator.
+
+```mn
+package Example {
+    package Values {
+        @const value = 5
+    }
+}
+
+Example.Values.value // gives 5
+```
+
+> [!TIP]
+> A package can also be aliased with the `=` operator to create a local alias name like `EV = Example.Values`.
+
+A package is expandable by reopening it.
+
+```mn
+package Example {
+    @const value1 = 5
+}
+
+package Example {
+    @const value2 = 10
+}
+
+Example.Values.value1 // gives 5
+Example.Values.value2 // gives 10
+```
+
+Packages are also useful with [[user defined types|User-defined-types]] to access other types private data that use [[package visibility|User-defined-types#members-visibility]].
+
+```mn
+package Example {
+    @class PrivateData {
+        ~ final value = 42
+    }
+    @class DataUser {
+        const def getValue(self) {
+            return Example.PrivateData().value // gives 42
+        }
+    }
+}
+
+Example.PrivateData().value // error
+```
+
+---
+
+<div align="right">
+[[« async_iterator|Built-in-types-async_iterator]]
+&nbsp;
+[[function »|Built-in-types-function]]
+</div>

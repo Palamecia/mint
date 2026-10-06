@@ -1,0 +1,359 @@
+# string
+
+This type represent a sequence of UTF-8 characters. It can be created by any sequence of characters between two `"` or `'` characters. The delimiter used only change the character that must be escaped in the string to avoid the string termination. Unlike some other languages, a new line can be inserted in a string without an escape sequence.
+
+The following escape sequences can be used in a string:
+
+| Escape sequence | Meaning |
+|-----------------|---------|
+| `\0` | Force the string termination |
+| `\a` | Insert an alert character (UTF-8 code 0x07) |
+| `\b` | Insert a backspace character (UTF-8 code 0x08) |
+| `\e` | Insert an escape character (UTF-8 code 0x1B) |
+| `\f` | Insert a page break character (UTF-8 code 0x0C) |
+| `\n` | Insert a line feed character (UTF-8 code 0x0A) |
+| `\r` | Insert a carriage return character (UTF-8 code 0x0D) |
+| `\t` | Insert a horizontal tab character (UTF-8 code 0x09) |
+| `\v` | Insert a vertical tab character (UTF-8 code 0x0B) |
+| `\x[0-9A-Fa-f]+` | Insert the character correspond to the UTF-8 code (hexadecimal) |
+| `\[0-9]+` | Insert the character correspond to the UTF-8 code (decimal) |
+| `\\` | Insert a backslash character (UTF-8 code 0x5C) |
+| `\"` | Insert a double quote character (UTF-8 code 0x22) |
+| `\'` | Insert a single quote character (UTF-8 code 0x27) |
+
+```mn
+str = 'This string contains "double quotes"'
+str = "This string contains 'single quotes'"
+str = "This string contains both 'single quotes' and \"double quotes\""
+str = 'This
+string
+contains
+multiple
+lines'
+```
+
+## string.!=
+
+`def !=(self, other)`
+
+Returns `true` if the string is not equal to `other`; otherwise returns `false`.
+
+## string.!~
+
+`def !~(self, expr)`
+
+Returns `true` if the string does not match the [[regex|Built-in-types-regex]] `expr`; otherwise returns `false`.
+
+## string.%
+
+`def %(self, values)`
+
+Returns a copy of the string with format specifiers replaced with the values in the `values` [[iterator|Built-in-types-iterator]]. If `values` contains more values than specifiers in the string, or if the string contains more format specifiers than the number of elements in `values`, an error is generated.
+
+A format specifier follow this prototype: `%[flags][width][.precision][length]specifier`.
+
+| Specifier | Output                                                                             |
+|-----------|------------------------------------------------------------------------------------|
+|    `c`    | First character of the string representation of the element                        |
+|    `s`    | String representation of the element                                               |
+|    `P`    | Address of the element as upper case hexadecimal                                   |
+|    `p`    | Address of the element as lower case hexadecimal                                   |
+|    `A`    | Upper case floating point hexadecimal representation of the element                |
+|    `a`    | Lower case floating point hexadecimal representation of the element                |
+|    `B`    | Upper case binary representation of the element                                    |
+|    `b`    | Lower case binary representation of the element                                    |
+|    `O`    | Upper case octal representation of the element                                     |
+|    `o`    | Lower case octal representation of the element                                     |
+|    `X`    | Upper case hexadecimal representation of the element                               |
+|    `x`    | Lower case hexadecimal representation of the element                               |
+|    `d`    | Signed decimal representation of the element                                       |
+|    `i`    | Signed decimal representation of the element                                       |
+|    `u`    | Unsigned decimal representation of the element                                     |
+|    `E`    | Upper case scientific notation of the floating point representation of the element |
+|    `e`    | Lower case scientific notation of the floating point representation of the element |
+|    `F`    | Upper case floating point representation of the element                            |
+|    `f`    | Lower case floating point representation of the element                            |
+|    `G`    | Upper case shortest floating point representation of the element                   |
+|    `g`    | Lower case shortest floating point representation of the element                   |
+|    `%`    | Print a `'%'` character                                                            |
+
+| Flags  | Description                                                                                                        |
+|--------|--------------------------------------------------------------------------------------------------------------------|
+| `-`    | Left-justify within the given field width                                                                          |
+| `+`    | Force sign prefix on signed values                                                                                 |
+| `[\s]` | Use a space character instead of the `'+'` character as sign prefix                                                |
+| `#`    | Insert a prefix before non decimal numeric values (`'0x'` for hexadecimal, `'0o'` for octal and `'0b'` for binary) |
+| `0`    | Left padding use the `'0'` character                                                                               |
+
+| Width   | Description                                                                                                                                        |
+|---------|----------------------------------------------------------------------------------------------------------------------------------------------------|
+| `[\d]+` | Minimum number of character to be printed. If the length of the value is less than this number, the result is left padded with spaces (by default) |
+| `*`     | The width is read from the next element                                                                                                            |
+
+| Precision | Description                                                                                                   |
+|-----------|---------------------------------------------------------------------------------------------------------------|
+| `[\d]+`   | Minimum number of digits for integer values or number of digits in the decimal part of a floating point value |
+| `*`       | The precision is read from the next element                                                                   |
+
+## string.format
+
+`def format(self, ...)`
+
+Returns a copy of the string with format specifiers replaced with the values of the extra parameters. If more parameters are passed than specifiers in the string, or if the string contains more format specifiers than the number of parameters, an error is generated.
+
+A format specifier follow this prototype: `{[index][:[flags][width][.precision][length]specifier]}`. A `{{` can be used to insert a `{` character and `}}` for a  `}` character.
+
+| Specifier | Output                                                                             |
+|-----------|------------------------------------------------------------------------------------|
+|    `c`    | First character of the string representation of the element                        |
+|    `s`    | String representation of the element                                               |
+|    `P`    | Address of the element as upper case hexadecimal                                   |
+|    `p`    | Address of the element as lower case hexadecimal                                   |
+|    `A`    | Upper case floating point hexadecimal representation of the element                |
+|    `a`    | Lower case floating point hexadecimal representation of the element                |
+|    `B`    | Upper case binary representation of the element                                    |
+|    `b`    | Lower case binary representation of the element                                    |
+|    `O`    | Upper case octal representation of the element                                     |
+|    `o`    | Lower case octal representation of the element                                     |
+|    `X`    | Upper case hexadecimal representation of the element                               |
+|    `x`    | Lower case hexadecimal representation of the element                               |
+|    `d`    | Signed decimal representation of the element                                       |
+|    `i`    | Signed decimal representation of the element                                       |
+|    `u`    | Unsigned decimal representation of the element                                     |
+|    `E`    | Upper case scientific notation of the floating point representation of the element |
+|    `e`    | Lower case scientific notation of the floating point representation of the element |
+|    `F`    | Upper case floating point representation of the element                            |
+|    `f`    | Lower case floating point representation of the element                            |
+|    `G`    | Upper case shortest floating point representation of the element                   |
+|    `g`    | Lower case shortest floating point representation of the element                   |
+
+> If not specified, the behaviour is guessed from the most suittable format to print the value.
+
+| Flags  | Description                                                                                                        |
+|--------|--------------------------------------------------------------------------------------------------------------------|
+| `-`    | Left-justify within the given field width                                                                          |
+| `+`    | Force sign prefix on signed values                                                                                 |
+| `[\s]` | Use a space character instead of the `'+'` character as sign prefix                                                |
+| `#`    | Insert a prefix before non decimal numeric values (`'0x'` for hexadecimal, `'0o'` for octal and `'0b'` for binary) |
+| `0`    | Left padding use the `'0'` character                                                                               |
+
+| Width   | Description                                                                                                                                        |
+|---------|----------------------------------------------------------------------------------------------------------------------------------------------------|
+| `[\d]+` | Minimum number of character to be printed. If the length of the value is less than this number, the result is left padded with spaces (by default) |
+| `{}`    | The width is read from the parameter folowing the value                                                                                            |
+
+| Precision | Description                                                                                                   |
+|-----------|---------------------------------------------------------------------------------------------------------------|
+| `[\d]+`   | Minimum number of digits for integer values or number of digits in the decimal part of a floating point value |
+| `{}`      | The precision is read from the parameter folowing the value                                                   |
+
+## string.*
+
+`def *(self, count)`
+
+Returns a copy of the string repeated `count` times.
+
+## string.+
+
+`def +(self, other)`
+
+Returns a string which is the result of concatenating `self` and `other`.
+
+## string.:=
+
+`def :=(self, other)`
+
+Assigns `other` to the string and returns `self`.
+
+## string.<
+
+`def <(self, other)`
+
+Returns `true` if the string is lexically less than `other`; otherwise returns `false`.
+
+## string.<<
+
+`def <<(self, other)`
+
+Assigns the result of concatenating `self` and `other` to the string and returns `self`.
+
+## string.<=
+
+`def <=(self, other)`
+
+Returns `true` if the string is lexically less than or equal to `other`; otherwise returns `false`.
+
+## string.==
+
+`def ==(self, other)`
+
+Returns `true` if the string is equal to `other`; otherwise returns `false`.
+
+## string.=~
+
+`def =~(self, expr)`
+
+Returns `true` if the string match the [[regex|Built-in-types-regex]] `expr`; otherwise returns `false`.
+
+## string.>
+
+`def >(self, other)`
+
+Returns `true` if the string is lexically greater than `other`; otherwise returns `false`.
+
+## string.>=
+
+`def >=(self, other)`
+
+Returns `true` if the string is lexically greater than or equal to `other`; otherwise returns `false`.
+
+## string.[]
+
+`def [](self, index)`
+
+Returns the UTF-8 sub-string at the specified `index` in the string. If `index` is negative, the character position is relative to the end of the string.
+
+The `index` parameter can either be a [[number|Built-in-types-number]] or an [[iterator|Built-in-types-iterator]]. This operator can then be used with a range to extract a sub-string between two positions.
+
+```mn
+let str = 'looking for this word'
+str[12..15] // gives 'this'
+```
+
+## string.[]=
+
+`def []=(self, index, value)`
+
+Replace the UTF-8 sub-string at the specified `index` in the string with the string `value`. If `index` is negative, the character position is relative to the end of the string.
+
+The `index` parameter can either be a [[number|Built-in-types-number]] or an [[iterator|Built-in-types-iterator]]. This operator can then be used with a range to replace a sub-string between two positions.
+
+```mn
+let str = 'replace this word'
+str[8..11] = 'that' // str now gives 'replace that word'
+```
+
+Returns `value` if `index` is a [[number|Built-in-types-number]]; otherwise returns `self`.
+
+## string.insert
+
+`def insert(self, index, value)`
+
+Inserts `value` at the position specified by `index`. If `index` is negative, the position is relative to the end of the string.
+
+The `index` parameter should be a [[number|Built-in-types-number]].
+
+```mn
+let str = 'insert this word'
+str.insert(12, 'new ') // str now gives 'insert this new word'
+```
+
+Returns `self`.
+
+## string.clear
+
+`def clear(self)`
+
+Clears the contents of the string.
+
+## string.contains
+
+`def contains(self, other)`
+
+Returns `true` if `self` contains the sub-string or a match to the [[regex|Built-in-types-regex]] `other`; otherwise returns `false`.
+
+## string.each
+
+`def each(self, func)`
+
+Apply the `func` [[function|Built-in-types-function]] to each character of the string.
+
+## string.endsWith
+
+`def endsWith(self, other)`
+
+Returns `true` if `self` ends with the sub-string or a match to the [[regex|Built-in-types-regex]] `other`; otherwise returns `false`.
+
+## string.in
+
+`def in(self)`
+
+Return an [[iterator|Built-in-types-iterator]] on each character of the string.
+
+`def in(self, other)`
+
+Returns `true` if `self` contains the sub-string or a match to the [[regex|Built-in-types-regex]] `other`; otherwise returns `false`.
+
+See [string.contains](#stringcontains).
+
+## string.indexOf
+
+`def indexOf(self, other)`
+
+Returns the index corresponding to the sub-string or the [[regex|Built-in-types-regex]] `other` if contained in `self`; otherwise returns `none`. Searching forward from index position `0`.
+
+`def indexOf(self, other, from)`
+
+Returns the index corresponding to the sub-string or the [[regex|Built-in-types-regex]] `other` if contained in `self`; otherwise returns `none`. Searching forward from index position `from`.
+
+## string.isEmpty
+
+`def isEmpty(self)`
+
+Returns `true` if the string has no characters; otherwise returns `false`.
+
+## string.lastIndexOf
+
+`def lastIndexOf(self, other)`
+
+Returns the index corresponding to the sub-string or the [[regex|Built-in-types-regex]] `other` if contained in `self`; otherwise returns `none`. Searching backward from the end of the string.
+
+`def lastIndexOf(self, other, from)`
+
+Returns the index corresponding to the sub-string or the [[regex|Built-in-types-regex]] `other` if contained in `self`; otherwise returns `none`. Searching backward from index position `from`.
+
+## string.substring
+
+`def substring(self, from)`
+
+Returns a string that contains the last characters of this string, starting from index position `from`.
+
+`def substring(self, from, length)`
+
+Returns a string that contains the `length` last characters of this string, starting from index position `from`. If `length` is `none`, all the remaining characters are returned.
+
+## string.replace
+
+`def replace(self, pattern, value)`
+
+Replaces the occurrences of the sub-string or the matches of the [[regex|Built-in-types-regex]] `pattern` in the string with `value` and returns `self`.
+
+`def replace(self, from, length, value)`
+
+Replaces the sub-string starting from `from` of `length` characters in the string with `value` and returns `self`.
+
+## string.size
+
+`def size(self)`
+
+Returns the UTF-8 length of the string.
+
+## string.split
+
+`def split(self, sep)`
+
+Splits the string into sub-strings wherever `sep` occurs, and returns an [[array|Built-in-types-array]] of those strings.
+
+## string.startsWith
+
+`def endsWith(self, other)`
+
+Returns `true` if `self` starts with the sub-string or a match to the [[regex|Built-in-types-regex]] `other`; otherwise returns `false`.
+
+---
+
+<div align="right">
+[[« number|Built-in-types-number]]
+&nbsp;
+[[regex »|Built-in-types-regex]]
+</div>

@@ -77,42 +77,44 @@ package System {
 		/**
 		 * Creates a new instance pointing to the file specified by the given `path`.
 		 * 
-		 * If `path` is already an instance of {System.File}, this instance
-		 * is returned.
-		 * 
-		 * If `path` provides a `toFile` method, this method is used to create the
-		 * returned value; otherwise the variable is used as a string to get the
-		 * target file path.
+		 * The parameter is used as a string to get the target file path.
 		 */
 		const def new(self, path) {
-			if typeof path == 'System.File' {
-				return path
+			self.path = System.File.g_lib.call('mint_directory_to_native_path', path)
+		}
+
+		/**
+		 * Returns the `[start, end)` bounds of the file or directory name,
+		 * ignoring any trailing directory separators.
+		 */
+		- const def getNameBounds(const self) {
+			var end = self.path.size()
+			while end > 0 and (self.path[end - 1] =~ System.FileSystem.SeparatorPattern) {
+				end--
 			}
-			if defined path.toFile {
-				return path.toFile()
+			if end == 0 {
+				return (0, 0)
 			}
-			if defined path {
-				self.path = System.File.g_lib.call('mint_directory_to_native_path', path)
-				return self
+			var start = self.path.lastIndexOf(System.FileSystem.SeparatorPattern, end - 1)
+			if not defined start {
+				start = 0
+			} else {
+				start++
 			}
+			return (start, end)
 		}
 
 		/**
 		 * Returns the base name of the file without the path.
 		 */
 		const def getBaseName(const self) {
-			if self.path.isEmpty() {
+			let (start, end) = self.getNameBounds()
+			if start == end {
 				return ''
 			}
-			var start = self.path.lastIndexOf(System.FileSystem.SeparatorPattern)
-			if not defined start {
-				start = 0
-			} else {
-				start++
-			}
 			var stop = self.path.indexOf('.', start)
-			if not defined stop {
-				stop = self.path.size()
+			if not defined stop or stop > end {
+				stop = end
 			}
 			return self.path[start...stop]
 		}
@@ -122,15 +124,13 @@ package System {
 		 * after a `.` (dot) character before the last suffix.
 		 */
 		const def getCompleteBaseName(const self) {
-			var start = self.path.lastIndexOf(System.FileSystem.SeparatorPattern)
-			if not defined start {
-				start = 0
-			} else {
-				start++
+			let (start, end) = self.getNameBounds()
+			if start == end {
+				return ''
 			}
-			var stop = self.path.lastIndexOf('.')
+			var stop = self.path.lastIndexOf('.', end - 1)
 			if not defined stop or stop < start {
-				stop = self.path.size()
+				stop = end
 			}
 			return self.path[start...stop]
 		}
@@ -139,21 +139,15 @@ package System {
 		 * Returns the suffix (extension) of the file.
 		 */
 		const def getSuffix(const self) {
-			var start = self.path.lastIndexOf(System.FileSystem.SeparatorPattern)
-			var stop = self.path.size()
-			if not defined start {
-				start = self.path.lastIndexOf('.')
-				if not defined start {
-					return ''
-				}
-				return self.path[start...stop]
+			let (start, end) = self.getNameBounds()
+			if start == end {
+				return ''
 			}
-			var pos = self.path.lastIndexOf('.')
+			var pos = self.path.lastIndexOf('.', end - 1)
 			if not defined pos or pos < start {
 				return ''
 			}
-			pos++
-			return self.path[pos...stop]
+			return self.path[(pos + 1)...end]
 		}
 
 		/**
@@ -161,32 +155,26 @@ package System {
 		 * after a `.` (dot) character after the base name.
 		 */
 		const def getCompleteSuffix(const self) {
-			var start = self.path.lastIndexOf(System.FileSystem.SeparatorPattern)
-			var stop = self.path.size()
-			if defined start {
-				start = self.path.indexOf('.', start)
-				if not defined start {
-					return ''
-				}
-				start++
-				return self.path[start...stop]
-			}
-			start = self.path.indexOf('.')
-			if not defined start {
+			let (start, end) = self.getNameBounds()
+			if start == end {
 				return ''
 			}
-			start++
-			return self.path[start...stop]
+			var pos = self.path.indexOf('.', start)
+			if not defined pos or pos >= end {
+				return ''
+			}
+			return self.path[(pos + 1)...end]
 		}
 
 		/**
 		 * Returns the name of the file, excluding the path.
 		 */
 		const def getName(const self) {
-			if isDefined(var index = self.path.lastIndexOf(System.FileSystem.SeparatorPattern)) {
-				return self.path[(index + 1)...self.path.size()]
+			let (start, end) = self.getNameBounds()
+			if start == end {
+				return ''
 			}
-			return self.path
+			return self.path[start...end]
 		}
 
 		/**
@@ -199,10 +187,10 @@ package System {
 		/**
 		 * Returns an absolute path including the file name.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def getAbsolutePath(const self) {
-			let (path, errno) = System.File.g_lib.call('mint_directory_absolute_path', self.path)
+			let (errno, path) = System.File.g_lib.call('mint_directory_absolute_path', self.path)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
@@ -212,10 +200,10 @@ package System {
 		/**
 		 * Returns a canonical path including the file name.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def getCanonicalPath(const self) {
-			let (path, errno) = System.File.g_lib.call('mint_directory_canonical_path', self.path)
+			let (errno, path) = System.File.g_lib.call('mint_directory_canonical_path', self.path)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
@@ -226,10 +214,10 @@ package System {
 		 * Returns the absolute path to the file or directory a symbolic link
 		 * points to, or the object's path if it is not a symbolic link.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def readSymlink(const self) {
-			let (path, errno) = System.File.g_lib.call('mint_file_read_symlink', self.path)
+			let (errno, path) = System.File.g_lib.call('mint_file_read_symlink', self.path)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
@@ -253,10 +241,10 @@ package System {
 		/**
 		 * Returns the date when the file was created / born.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def getBirthDate(const self) {
-			let (date, errno) = System.File.g_lib.call('mint_file_birth_time', self.path)
+			let (errno, date) = System.File.g_lib.call('mint_file_birth_time', self.path)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
@@ -266,10 +254,10 @@ package System {
 		/**
 		 * Returns the date when the file was last read (accessed).
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def getLastReadDate(const self) {
-			let (date, errno) = System.File.g_lib.call('mint_file_last_read_time', self.path)
+			let (errno, date) = System.File.g_lib.call('mint_file_last_read_time', self.path)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
@@ -279,10 +267,10 @@ package System {
 		/**
 		 * Returns the date when the file was last write (modified).
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def getLastWriteDate(const self) {
-			let (date, errno) = System.File.g_lib.call('mint_file_last_write_time', self.path)
+			let (errno, date) = System.File.g_lib.call('mint_file_last_write_time', self.path)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
@@ -292,10 +280,10 @@ package System {
 		/**
 		 * Returns `true` if the file exists; otherwise returns `false`.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def exists(const self) {
-			let (result, errno) = System.File.g_lib.call('mint_file_exists', self.path)
+			let (errno, result) = System.File.g_lib.call('mint_file_exists', self.path)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
@@ -306,10 +294,10 @@ package System {
 		 * Returns the file size in bytes. If the file does not exist or cannot
 		 * be fetched, `0` is returned.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def size(const self) {
-			let (result, errno) = System.File.g_lib.call('mint_file_size', self.path)
+			let (errno, result) = System.File.g_lib.call('mint_file_size', self.path)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
@@ -319,7 +307,7 @@ package System {
 		/**
 		 * Converts the file's path to an absolute path if it is not already in that form.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def makeAbsolute(self) {
 			self.path = self.getAbsolutePath()
@@ -328,7 +316,7 @@ package System {
 		/**
 		 * Converts the file's path to a canonical path if it is not already in that form.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def makeCanonical(self) {
 			self.path = self.getCanonicalPath()
@@ -337,7 +325,7 @@ package System {
 		/**
 		 * Returns `true` if the file path is absolute, otherwise returns `false` (i.e. the path is relative).
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def isAbsolute(const self) {
 			return self.path == self.getAbsolutePath()
@@ -346,7 +334,7 @@ package System {
 		/**
 		 * Returns `true` if the file path is canonical; otherwise returns `false`.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def isCanonical(const self) {
 			return self.path == self.getCanonicalPath()
@@ -355,7 +343,7 @@ package System {
 		/**
 		 * Returns `true` if the file path is relative, otherwise returns `false` (i.e. the path is absolute).
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def isRelative(const self) {
 			return self.path != self.getAbsolutePath()
@@ -366,10 +354,10 @@ package System {
 		 * link to a regular file. Returns `false` if the object points to something
 		 * which isn't a file, such as a directory.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def isRegularFile(const self) {
-			let (result, errno) = System.File.g_lib.call('mint_file_is_regular_file', self.path)
+			let (errno, result) = System.File.g_lib.call('mint_file_is_regular_file', self.path)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
@@ -380,10 +368,10 @@ package System {
 		 * Returns `true` if this object points to a directory or to a symbolic
 		 * link to a directory; otherwise returns `false`.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def isDirectory(const self) {
-			let (result, errno) = System.File.g_lib.call('mint_file_is_directory', self.path)
+			let (errno, result) = System.File.g_lib.call('mint_file_is_directory', self.path)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
@@ -393,10 +381,10 @@ package System {
 		/**
 		 * Returns `true` if this object points to a symbolic link; otherwise returns `false`.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def isSymlink(const self) {
-			let (result, errno) = System.File.g_lib.call('mint_file_is_symlink', self.path)
+			let (errno, result) = System.File.g_lib.call('mint_file_is_symlink', self.path)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
@@ -407,10 +395,10 @@ package System {
 		 * Returns `true` if the object points to a directory or to a symbolic link
 		 * to a directory which is the root directory; otherwise returns `false`.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def isRoot(const self) {
-			let (result, errno) = System.File.g_lib.call('mint_file_is_root', self.path)
+			let (errno, result) = System.File.g_lib.call('mint_file_is_root', self.path)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
@@ -420,10 +408,10 @@ package System {
 		/**
 		 * Returns `true` if the user can read the file; otherwise returns `false`.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def isReadable(const self) {
-			let (result, errno) = System.File.g_lib.call('mint_file_is_readable', self.path)
+			let (errno, result) = System.File.g_lib.call('mint_file_is_readable', self.path)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
@@ -433,10 +421,10 @@ package System {
 		/**
 		 * Returns `true` if the user can write to the file; otherwise returns `false`.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def isWritable(const self) {
-			let (result, errno) = System.File.g_lib.call('mint_file_is_writable', self.path)
+			let (errno, result) = System.File.g_lib.call('mint_file_is_writable', self.path)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
@@ -446,10 +434,10 @@ package System {
 		/**
 		 * Returns `true` if the file is executable; otherwise returns `false`.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def isExecutable(const self) {
-			let (result, errno) = System.File.g_lib.call('mint_file_is_executable', self.path)
+			let (errno, result) = System.File.g_lib.call('mint_file_is_executable', self.path)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
@@ -459,10 +447,10 @@ package System {
 		/**
 		 * Returns `true` if this is a hidden file; otherwise returns `false`.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def isHidden(const self) {
-			let (result, errno) = System.File.g_lib.call('mint_file_is_hidden', self.path)
+			let (errno, result) = System.File.g_lib.call('mint_file_is_hidden', self.path)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
@@ -473,10 +461,10 @@ package System {
 		 * Returns the owner of the file. On systems where files do not have owners,
 		 * or if an error occurs, an empty string is returned.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def getOwner(const self) {
-			let (name, errno) = System.File.g_lib.call('mint_file_owner', self.path)
+			let (errno, name) = System.File.g_lib.call('mint_file_owner', self.path)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
@@ -486,10 +474,10 @@ package System {
 		/**
 		 * Returns the id of the owner of the file.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def getOwnerId(const self) {
-			let (id, errno) = System.File.g_lib.call('mint_file_owner_id', self.path)
+			let (errno, id) = System.File.g_lib.call('mint_file_owner_id', self.path)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
@@ -500,10 +488,10 @@ package System {
 		 * Returns the group of the file. On systems where files do not have groups,
 		 * or if an error occurs, an empty string is returned.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def getGroup(const self) {
-			let (name, errno) = System.File.g_lib.call('mint_file_group', self.path)
+			let (errno, name) = System.File.g_lib.call('mint_file_group', self.path)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
@@ -513,10 +501,10 @@ package System {
 		/**
 		 * Returns the id of the group the file belongs to.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def getGroupId(const self) {
-			let (id, errno) = System.File.g_lib.call('mint_file_group_id', self.path)
+			let (errno, id) = System.File.g_lib.call('mint_file_group_id', self.path)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
@@ -528,10 +516,10 @@ package System {
 		 * flags of type {System.File.Permission} OR-ed together to check for
 		 * permission combinations.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def permission(const self, permissions) {
-			let (result, errno) = System.File.g_lib.call('mint_file_permission', self.path, permissions)
+			let (errno, result) = System.File.g_lib.call('mint_file_permission', self.path, permissions)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
@@ -544,7 +532,7 @@ package System {
 		 * Creates a symbolic link named `target` that points to the file 
 		 * currently specified by this object.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def createSymlink(self, target) {
 			if var errno = System.File.g_lib.call('mint_file_create_symlink', self.path, target) {
@@ -556,7 +544,7 @@ package System {
 		 * Creates a copy named `target` of the the file currently specified by
 		 * this object.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def copy(self, target) {
 			if var errno = System.File.g_lib.call('mint_file_copy', self.path, target) {
@@ -567,7 +555,7 @@ package System {
 		/**
 		 * Renames the file currently specified by this object to `name`.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def rename(self, name) {
 			if var errno = System.File.g_lib.call('mint_file_rename', self.path, name) {
@@ -578,7 +566,7 @@ package System {
 		/**
 		 * Removes the file currently specified by this object.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def remove(self) {
 			if var errno = System.File.g_lib.call('mint_file_remove', self.path) {
@@ -601,7 +589,7 @@ package System {
 		 * 
 		 * The `'b'` character can be added at the second position of any string to open the file in binary mode.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def open(self, mode = 'r') {
 			try {
@@ -635,7 +623,7 @@ package System {
 		 * 
 		 * The `'b'` character can be added at the second position of any string to open the file in binary mode.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def openAsync(self, scheduler, mode = 'r') {
 			try {
@@ -653,7 +641,7 @@ package System {
 		}
 
 		/// Global library handle.
-		- @const g_lib = lib('libmint-system')
+		- @const g_lib: library = lib('libmint-system')
 
 		/// Internal file path.
 		- final path = ''
@@ -695,11 +683,11 @@ package System {
 		 * 
 		 * The `'b'` character can be added at the second position of any string to open the file in binary mode.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def open(self, path, mode = 'r') {
 			if self.d_ptr is null {
-				let (file, errno) = System.FileStream.g_lib.call('mint_file_open', path, mode)
+				let (errno, file) = System.FileStream.g_lib.call('mint_file_open', path, mode)
 				if errno {
 					raise Exception.SystemError(errno, self)
 				}
@@ -713,7 +701,7 @@ package System {
 		/**
 		 * Flushes buffered modifications and closes the file.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def close(self) {
 			if not self.isOpen() {
@@ -736,7 +724,7 @@ package System {
 		/**
 		 * Returns `true` if the end of the file has been reached; otherwise returns `false`.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def atEnd(const self) {
 			if not self.isOpen() {
@@ -748,7 +736,7 @@ package System {
 		/**
 		 * Returns the position that data is written to or read from.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def tell(const self) {
 			if not self.isOpen() {
@@ -770,7 +758,7 @@ package System {
 		 * If `pos` is in the range `-1..-self.size()`, the position is moved
 		 * relatively from the end of the file.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def seek(self, pos) {
 			if not self.isOpen() {
@@ -785,7 +773,7 @@ package System {
 		 * Sets the position that data is written to or read from to the beginning
 		 * of the file.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def rewind(self) {
 			if not self.isOpen() {
@@ -809,7 +797,7 @@ package System {
 		 * Returns at most `count` bytes of data from the file as an instance of {Serializer.DataStream} or `none`
 		 * if no data is available.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def readSome(self, count) {
 			if not self.isOpen() {
@@ -826,7 +814,7 @@ package System {
 		 * Returns all remaining data from the file as an instance of {Serializer.DataStream} or `none` if no data is
 		 * available.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def read(self) {
 			if not self.isOpen() {
@@ -843,7 +831,7 @@ package System {
 		 * Writes the content of `data` to the file. The `data` parameter must be an instance of
 		 * {Serializer.DataStream}. Returns the number of bytes that were actually written.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def write(self, data) {
 			if not self.isOpen() {
@@ -860,7 +848,7 @@ package System {
 		/**
 		 * Flushes any buffered data to the file.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def flush(self) {
 			if not self.isOpen() {
@@ -872,7 +860,7 @@ package System {
 		}
 
 		/// Global library handle.
-		- @const g_lib = lib('libmint-system')
+		- @const g_lib: library = lib('libmint-system')
 
 		/// Object data.
 		- final d_ptr = null
@@ -906,7 +894,7 @@ package System {
 		 *
 		 * Instances of this operation are created by {System.AsyncFileStream.readWord}.
 		 *
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		class ReadSomeOperation : Runtime.Operation {
 			/**
@@ -916,7 +904,6 @@ package System {
 				self.stream = stream
 				self.count = count
 				self.buffer = Serializer.DataStream()
-				return self
 			}
 
 			/**
@@ -945,7 +932,7 @@ package System {
 			}
 
 			/// Global library handle.
-			- @const g_lib = lib('libmint-system')
+			- @const g_lib: library = lib('libmint-system')
 
 			/// Internal stream.
 			- final stream = null
@@ -962,7 +949,7 @@ package System {
 		 *
 		 * Instances of this operation are created by {System.AsyncFileStream.readWord}.
 		 *
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		class ReadOperation : Runtime.Operation {
 			/**
@@ -971,7 +958,6 @@ package System {
 			const def new(self, stream) {
 				self.stream = stream
 				self.buffer = Serializer.DataStream()
-				return self
 			}
 
 			/**
@@ -1000,7 +986,7 @@ package System {
 			}
 
 			/// Global library handle.
-			- @const g_lib = lib('libmint-system')
+			- @const g_lib: library = lib('libmint-system')
 
 			/// Internal stream.
 			- final stream = null
@@ -1014,7 +1000,7 @@ package System {
 		 *
 		 * Instances of this operation are created by {System.AsyncFileStream.write}.
 		 *
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		class WriteOperation : Runtime.Operation {
 			/**
@@ -1023,7 +1009,6 @@ package System {
 			const def new(self, stream, buffer) {
 				self.stream = stream
 				self.buffer = Serializer.DataStream(buffer)
-				return self
 			}
 
 			/**
@@ -1054,7 +1039,7 @@ package System {
 			}
 
 			/// Global library handle.
-			- @const g_lib = lib('libmint-system')
+			- @const g_lib: library = lib('libmint-system')
 
 			/// Internal stream.
 			- final stream = null
@@ -1071,7 +1056,7 @@ package System {
 		 *
 		 * Instances of this operation are created by {System.AsyncFileStream.flush}.
 		 *
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		class FlushOperation : Runtime.Operation {
 			/**
@@ -1079,7 +1064,6 @@ package System {
 			 */
 			const def new(self, stream) {
 				self.stream = stream
-				return self
 			}
 
 			/**
@@ -1101,7 +1085,7 @@ package System {
 			}
 
 			/// Global library handle.
-			- @const g_lib = lib('libmint-system')
+			- @const g_lib: library = lib('libmint-system')
 
 			/// Internal stream.
 			- final stream = null
@@ -1113,7 +1097,6 @@ package System {
 		 */
 		const def new(self, scheduler) {
 			self.scheduler = scheduler
-			return self
 		}
 
 		/**
@@ -1145,11 +1128,11 @@ package System {
 		 * 
 		 * The `'b'` character can be added at the second position of any string to open the file in binary mode.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def open(self, path, mode = 'r') {
 			if self.d_ptr is null {
-				let (file, errno) = System.AsyncFileStream.g_lib.call('mint_file_open_async', path, mode)
+				let (errno, file) = System.AsyncFileStream.g_lib.call('mint_file_open_async', path, mode)
 				if errno {
 					raise Exception.SystemError(errno, self)
 				}
@@ -1164,7 +1147,7 @@ package System {
 		/**
 		 * Flushes buffered modifications and closes the file.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def close(self) {
 			if not self.isOpen() {
@@ -1187,7 +1170,7 @@ package System {
 		/**
 		 * Returns `true` if the end of the file has been reached; otherwise returns `false`.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def atEnd(const self) {
 			if not self.isOpen() {
@@ -1199,7 +1182,7 @@ package System {
 		/**
 		 * Returns the position that data is written to or read from.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def tell(const self) {
 			if not self.isOpen() {
@@ -1221,7 +1204,7 @@ package System {
 		 * If `pos` is in the range `-1..-self.size()`, the position is moved
 		 * relatively from the end of the file.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def seek(self, pos) {
 			if not self.isOpen() {
@@ -1236,7 +1219,7 @@ package System {
 		 * Sets the position that data is written to or read from to the beginning
 		 * of the file.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const def rewind(self) {
 			if not self.isOpen() {
@@ -1267,7 +1250,7 @@ package System {
 		 * Returns at most `count` bytes of data from the file as an instance of {Serializer.DataStream} or `none`
 		 * if no data is available.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const async def readSome(self, count) {
 			if not self.isOpen() {
@@ -1280,7 +1263,7 @@ package System {
 		 * Returns all remaining data from the file as an instance of {Serializer.DataStream} or `none` if no data is
 		 * available.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const async def read(self) {
 			if not self.isOpen() {
@@ -1293,19 +1276,19 @@ package System {
 		 * Writes the content of `data` to the file. The `data` parameter must be an instance of
 		 * {Serializer.DataStream}. Returns the number of bytes that were actually written.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const async def write(self, data) {
 			if not self.isOpen() {
 				raise Exception.SystemError(Exception.SystemError.Errno.EBADF, self)
 			}
-			return await self.scheduler.suspend(System.AsyncFileStream.WriteOperation(self, self.codec, data))
+			return await self.scheduler.suspend(System.AsyncFileStream.WriteOperation(self, data))
 		}
 
 		/**
 		 * Flushes any buffered data to the file.
 		 * 
-		 * An instance of {Exception.SystemError} is raised on error.
+		 * Raises {Exception.SystemError} on error.
 		 */
 		const async def flush(self) {
 			if not self.isOpen() {
@@ -1315,13 +1298,10 @@ package System {
 		}
 
 		/// Global library handle.
-		- @const g_lib = lib('libmint-system')
+		- @const g_lib: library = lib('libmint-system')
 
 		/// Internal scheduler.
 		- final scheduler = null
-
-		/// Internal file codec.
-		- final codec = null
 
 		/// Object data.
 		- final d_ptr = null
@@ -1344,4 +1324,18 @@ package System {
 		return null
 	}
 
+}
+
+/**
+ * Converts `self` to {System.File}. If `value` is already a {System.File}, the object is returned; otherwise,
+ * if it provides a `toFile` method, the result of the method call is returned; otherwise, a new object is created.
+ */
+@const def toFile(self) -> System.File {
+	if typeof self === 'System.File' {
+		return self
+	}
+	if defined self.toFile {
+		return self.toFile() as System.File
+	}
+	return System.File(self)
 }

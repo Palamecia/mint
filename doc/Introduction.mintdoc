@@ -18,6 +18,28 @@ Alternatively, mint can run a script file by providing the path to the file alon
 mint ./my-script.mn arg1 arg2 arg3
 ```
 
+A directory can be given instead of a script file. Mint then runs the `main.mn` file of this directory. The directory is added to the places where [[modules|Work-with-modules]] are searched, so that the application can load its own modules.
+
+```shell
+mint ./my-app arg1 arg2
+```
+
+```
+my-app/
+├── main.mn         # the script run by mint
+└── my-app/
+    └── tools.mn    # loaded with `load my-app.tools`
+```
+
+Mint distinguishes a name from a path in the same way a shell does. A path (`./my-app`, `../my-app` or an absolute path) designates a script file or a directory that is run as described above. A name alone (`mint my-app`) is searched among the installed applications, in the `lib/mint-scripts` directory of the installation.
+
+```shell
+mint ./my-app   # the file or the directory my-app of the current directory
+mint my-app     # the installed application my-app
+```
+
+If nothing matches, mint stops with the error `parameter 'my-app' is not valid`, as for any parameter that it does not handle.
+
 It's also possible to run a script inline with the `--exec` option:
 
 ```shell
@@ -39,5 +61,5 @@ Mint utilizes a garbage collector to automatically handle memory deallocation. T
 ---
 
 <div align="right">
-[[Variables »|Variables]]
+[[Quick tour »|Quick-tour]]
 </div>

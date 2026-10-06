@@ -1,0 +1,21 @@
+# boolean
+
+This type represent a truth value. It can only take two values: `false` and `true`. This type is typically used by the [[control structures|Control-structures]].
+
+Most of the [[operators|Arithmetic-operations]] are applicable to this type.
+
+Unlike the `none` and `null` types, it is possible to create as many instances of `boolean` as there are [[variables|Variables]] using it. So `var is false` can not be used instead of `var == false` and will always evaluate to `false`.
+
+```mn
+let foo = true
+let bar = true
+foo := false // foo now gives false, bar still gives true
+```
+
+---
+
+<div align="right">
+[[« null|Built-in-types-null]]
+&nbsp;
+[[number »|Built-in-types-number]]
+</div>

@@ -29,6 +29,7 @@
 #include <filesystem>
 #include <cstdint>
 #include <ranges>
+#include <string>
 #include <type_traits>
 #include <vector>
 
@@ -128,6 +129,10 @@ std::vector<std::filesystem::path> standard_paths(StandardPath type) {
 	return {};
 };
 
+mint::Reference mint_fs_native_path_separator(mint::Cursor& cursor) {
+	return mint::create_string(cursor.program(), std::string(1, mint::FileSystem::native_path_separator()));
+}
+
 mint::Reference mint_fs_get_paths(mint::Cursor& cursor, const mint::Reference& type) {
 	return mint::create_array(cursor.program(),
 	    {std::from_range, std::views::transform(standard_paths(to_standard_path(cursor, type)),
@@ -177,6 +182,7 @@ mint::Reference mint_fs_find_path(mint::Cursor& cursor, const mint::Reference& t
 
 }
 
+MINT_EXPORT_FUNCTION(mint_fs_native_path_separator, 0)
 MINT_EXPORT_FUNCTION(mint_fs_get_paths, 1)
 MINT_EXPORT_FUNCTION_OVERLOAD(mint_fs_get_path, 1, mint::Cursor&, const mint::Reference&)
 MINT_EXPORT_FUNCTION_OVERLOAD(mint_fs_get_path, 2, mint::Cursor&, const mint::Reference&, const mint::Reference&)

@@ -1,0 +1,56 @@
+# regex
+
+This type represent a regular expression. It can be created by a literal following this prototype `/pattern/flags`.
+
+The **pattern** is the content of the regular expression.
+
+The **flags** can be any combination of the following characters including none.
+
+| Flag | Meaning |
+|------|---------|
+| `i` | The regular expression is case insensitive |
+| `c` | The regular expression is locale sensitive |
+
+## regex.!~
+
+`def !~(self, str)`
+
+Returns `true` if `str` does not match the regular expression; otherwise returns `false`.
+
+## regex.:=
+
+`def :=(self, other)`
+
+Assigns `other` to the regular expression and returns `self`.
+
+## regex.=~
+
+`def =~(self, str)`
+
+Returns `true` if `str` has at least one match for the regular expression; otherwise returns `false`.
+
+## regex.getFlags
+
+`def getFlags(self)`
+
+Returns a [[string|Built-in-types-string]] corresponding to the flags part of the regular expression.
+
+## regex.match
+
+`def match(self, str)`
+
+If `str` match **exactly** the regular expression, returns an [[iterator|Built-in-types-iterator]] of [[iterator|Built-in-types-iterator]]s corresponding to the [[string|Built-in-types-string]], the index and the length of the captured texts. The first result is the full match followed by each subsequent matches corresponding to the capturing groups of the regular expression if any. If `str` does not match the regular expression, `none` is returned.
+
+## regex.search
+
+`def search(self, str)`
+
+If `str` match the regular expression, returns an [[iterator|Built-in-types-iterator]] of [[iterator|Built-in-types-iterator]]s corresponding to the [[string|Built-in-types-string]], the index and the length of the captured texts. The first result is the full match followed by each subsequent matches corresponding to the capturing groups of the regular expression if any. If `str` does not match the regular expression, `none` is returned.
+
+---
+
+<div align="right">
+[[« string|Built-in-types-string]]
+&nbsp;
+[[array »|Built-in-types-array]]
+</div>

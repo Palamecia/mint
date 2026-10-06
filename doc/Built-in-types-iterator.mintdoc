@@ -1,0 +1,84 @@
+# iterator
+
+This type allow access to several [[variables|Variables]] with an iteration context. It can be created in several ways:
+
+* With an iterator literal corresponding to a list of [[variables|Variables]] or expressions between the `(` and `)` operators.
+* With a generator [[function|Built-in-types-function]] using the `yield` keyword.
+* With a [[generator expression|Control-structures#generator-expressions]].
+* With the range operators `..` and `...`.
+
+```mn
+// Using an iterator literal
+let i = (0, 1, 2)
+
+// Using a generator function
+let i = myGenerator()
+
+// Using a generator expression
+let i = for let v in values => valueFor(v)
+
+// Using a range operator
+let i = 0..5
+```
+
+> [!IMPORTANT]
+> To prevent ambiguities with the `(` and `)` operators used for expressions priority, an iterator literal with only on element is written as `(0,)`.
+
+Iterators are intended to be used in a loop to iterate over values. To create a persistent list of values, use [[array|Built-in-types-array]] instead.
+
+```mn
+let iterator = 1..5
+for let value in iterator {
+    process(value)
+}
+```
+
+An iterator can only move its context forward. Once an element is discarded, it is no longer accessible. However, an iterator can be cast to an other type like [[array|Built-in-types-array]] (with the [[mint.type]] module for example) without changing the iteration context.
+
+## iterator.:=
+
+`def :=(self, other)`
+
+Walk over the `other` iterator and move the value of the elements to the [[variable|Variables]] at the same position in `self`. If `other` contains less [[variables|Variables]] than `self`, extra [[variables|Variables]] of `self` remain unchanged. If `self` contains less [[variables|Variables]] than `other`, the walk over `other` is interrupted where `self` has no more element.
+
+```mn
+(a, b, c) := (1, 2, 3) // a gives 1, b gives 2 and c gives 3
+```
+
+As an alias, the `=` operator can be used with a list of [[variables|Variables]] on the left part. It will automatically create a temporary iterator and use the `:=` operator instead. This is useful to initialize multiple [[variables|Variables]] on a single line or with an iterator.
+
+```mn
+a, b, c = (1, 2, 3) // a gives 1, b gives 2 and c gives 3
+```
+
+## iterator.each
+
+`def each(self, func)`
+
+Walk over the iterator and apply the `func` [[function|Built-in-types-function]] to each element.
+
+## iterator.isEmpty
+
+`def isEmpty(self)`
+
+Returns `true` if the iterator has no more element; otherwise returns `false`.
+
+## iterator.next
+
+`def next(self)`
+
+Returns the current element of the iterator and move the iteration context forward.
+
+## iterator.value
+
+`def value(self)`
+
+Returns the current element of the iterator.
+
+---
+
+<div align="right">
+[[« hash|Built-in-types-hash]]
+&nbsp;
+[[async_iterator »|Built-in-types-async_iterator]]
+</div>

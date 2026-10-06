@@ -1,0 +1,15 @@
+# null
+
+This type represent a [[variable|Variables]] without a value. It can be used instead of a user type that can not be initialized yet.
+
+If a [[variable|Variables]] using `null` is used in an operation, it will `raise` itself.
+
+There is only one instance of `null`, so `var is null` always evaluate to `true` if `var` was initialized to `null`.
+
+---
+
+<div align="right">
+[[« none|Built-in-types-none]]
+&nbsp;
+[[boolean »|Built-in-types-boolean]]
+</div>

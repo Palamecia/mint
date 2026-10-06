@@ -1,0 +1,203 @@
+# Type annotations
+
+In Mint, [[values are typed, variables are not|Variables#values-and-types]]: a variable can hold any value. This stays true by default, but variables, parameters and return values can also be given a **type annotation**. The compiler uses annotations to find mistakes before the script runs.
+
+Annotations are optional and can be added progressively. A script without any annotation behaves exactly as before.
+
+## Annotating code
+
+A type annotation is written after a colon, or after `->` for the value returned by a function.
+
+```mn
+let count: number = 0
+
+def greet(name: string) -> string {
+    return 'Hello ' + name
+}
+```
+
+Annotations are accepted on:
+
+* [[local variables|Variables#scope]]: `let socket: Network.StdioSocket = Network.StdioSocket()`
+* the parameters of a [[function|Function-definition]] or of a [[method|User-defined-types#members-value]]
+* the value returned by a function or a method, after the parameter list: `def length(text: string) -> number {}`
+* the members of a [[class|User-defined-types]]: `- @const handle: library = lib('my-lib')`
+* the captures of a function: `def [handle: library = lib('my-lib')] call() {}`
+
+Every declaration prefix accepts an annotation: `let`, `var`, `const`, `%` and `$`.
+
+A parameter can have both a type and a default value, as long as the default value has this type:
+
+```mn
+def repeat(count: number = 1) {}       // ok
+def broken(count: number = 'one') {}   // error, the default value is not a number
+```
+
+### Available types
+
+A type is the name of one of the [[built-in types|Built-in-types]] (`none`, `null`, `boolean`, `number`, `string`, `regex`, `array`, `hash`, `iterator`, `async_iterator`, `package`, `function`, `coroutine`, `library` and `libobject`), or the path of a [[user-defined type|User-defined-types]], with the packages that contain it:
+
+```mn
+def send(socket: Network.TcpSocket, data: string) {}
+```
+
+A value is accepted where a class is expected if its class is that class or one of its derived classes.
+
+```mn
+class Animal {}
+class Dog : Animal {}
+
+def feed(animal: Animal) {}
+
+feed(Dog())     // ok, a Dog is an Animal
+```
+
+Several types can be combined with the `|` symbol: a value is accepted if it has one of them. The `?` suffix is a shorthand to add the `none` type, so `Animal?` is `Animal | none`.
+
+```mn
+def find(name: string) -> Animal | none {}
+def feed(animal: Animal?) {}               // same as Animal | none
+```
+
+## What the compiler checks
+
+The compiler checks annotations when the script is compiled:
+
+```mn
+let value: number = 'text'     // error: cannot initialize variable 'value' of type 'number' to 'string' value
+
+def square(x: number) -> number {
+    return 'text'              // error: return type mismatch
+}
+
+square('text')                 // error: cannot pass 'string' value to parameter 'x' of type 'number'
+```
+
+Errors are reported at compile time, with the position of the faulty expression. They do not need the script to run through the faulty line.
+
+Even without any annotation, the compiler checks the **number of arguments** of a call when it knows the function or the method that is called:
+
+```mn
+class Foo {
+    def foo(self, value) {}
+}
+
+Foo().foo(1, 2)     // error: too many arguments for Foo.foo()
+```
+
+Annotations add no check when the script runs: they are only used by the compiler. The only operator that checks a type at run time is [[as|Type-annotations#the-as-operator]].
+
+## Values with an unknown type
+
+A value that was not annotated has an **unknown type**: the compiler does not know what it holds. The rule is strict:
+
+> [!IMPORTANT]
+> A value with an unknown type is only compatible with another unknown type. It is never accepted where a known type is expected.
+
+This guarantees that an annotation is always true: if a parameter is annotated `number`, every call that compiles gives it a number.
+
+```mn
+def square(x: number) -> number {
+    return x * x
+}
+
+def process(value) {
+    return square(value)      // error: cannot pass variable 'value' of type '<unknown>' to parameter 'x' of type 'number'
+}
+```
+
+There are two ways to give a known type to an unknown value: the [[as operator|Type-annotations#the-as-operator]], and the [[type checks|Type-annotations#type-narrowing]] of a condition.
+
+## The `as` operator
+
+The `as` operator gives a value the type written on its right. It works **when the script runs**, and the compiler then knows the expression as having this type.
+
+* A value of a built-in type is [[cast|Type-casting]] to the target type, as the automatic casts do: a string that contains a number becomes a number, a number becomes a string, and so on. A value that already has the type is left unchanged.
+* An instance is checked against a class: it must be an instance of this class, or of a class derived from it.
+
+When the cast does not exist, or when the value cannot be converted, an `invalid conversion` error is generated.
+
+```mn
+def process(value) {
+    return square(value as 'number')    // value is converted, if needed, at run time
+}
+
+process(3)          // 9
+process('4')        // 16, the string is converted to a number
+process('text')     // error: invalid conversion from 'string' to 'number'
+process([])         // error: invalid conversion from 'array' to 'number'
+
+let dog = animal as Dog                 // a Dog, or an instance of a class derived from Dog
+```
+
+The right operand is either a class, or a string like the ones returned by `typeof`:
+
+> [!NOTE]
+> The right operand of `as` is not a type annotation. The names of the built-in types, the unions such as `Dog | none` and the `?` suffix are not accepted: a built-in type is given by its `typeof` string (`'number'`, `'string'`, ...).
+
+The casts that `as` can apply are the ones described in [[Type casting|Type-casting]]. For a user-defined type, `as` never converts: it only checks the instance. Use [[conversion functions|Type-casting#conversion-functions]] to convert a value to the type of a class.
+
+Use `as` at the place where a value comes from outside the annotated code (the result of an unannotated function, an element of an array, a value read from a file) and keep the annotated code free of unknown values.
+
+## Type narrowing
+
+A `typeof` test in the condition of an `if` or an `elif` gives its type to the variable inside the corresponding block, without `as`:
+
+```mn
+class Dog {
+    def speak(self) -> string { return 'woof' }
+}
+
+class Cat {
+    def speak(self) -> string { return 'meow' }
+}
+
+def describe(x) -> string {
+    if typeof x === 'Dog' {
+        return x.speak()        // x is a Dog here
+    } elif typeof x === 'Cat' {
+        return x.speak()        // x is a Cat here
+    }
+    return ''                   // x is unknown again
+}
+```
+
+It works the same way with a `switch` on `typeof`:
+
+```mn
+def describe(x) -> string {
+    switch typeof x {
+    case 'Dog':
+        return x.speak()        // x is a Dog in this case
+    default:
+        return ''               // x is unknown in the other cases
+    }
+}
+```
+
+The type given by a test applies to its block only. The `else` block and the `default` case give no type: all that is known there is that the value does not have the tested type. The variable has then its declared type again: an unannotated variable is unknown, and an annotated one keeps its annotation.
+
+> [!NOTE]
+> Only `typeof` gives a type. The `is` operator compares references and has no relation with types.
+
+## Instances
+
+The type of an expression that creates an instance, such as `Dog()`, is the class which is instantiated, even if the [[constructor|User-defined-types#constructor-and-destructor]] is inherited from a base class:
+
+```mn
+class Animal {
+    def new(self, name) {}
+}
+
+class Dog : Animal {}
+
+let dog: Dog = Dog('Rex')     // ok, the type of Dog('Rex') is Dog
+```
+
+---
+
+<div align="right">
+[[« User defined types|User-defined-types]]
+&nbsp;
+[[Type casting »|Type-casting]]
+</div>

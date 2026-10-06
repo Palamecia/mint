@@ -2,10 +2,10 @@
 
 Control structures allow you to execute different parts of a script depending on certain conditions. Mint uses four kinds of control structures:
 
-* [[Conditional control structures|Control structures#Conditional control structures]]: These allow you to execute parts of a script based on specific conditions.
-* [[Loop control structures|Control structures#Loop control structures]]: These allow you to repeat parts of a script based on certain conditions.
-* [[Print control structures|Control structures#Print control structures]]: These allow you to execute parts of a script and send the results to an object.
-* [[Exception handling control structures|Control structures#Exception handling control structures]]: These allow you to execute parts of a script to handle errors.
+* [[Conditional control structures|Control-structures#Conditional control structures]]: These allow you to execute parts of a script based on specific conditions.
+* [[Loop control structures|Control-structures#Loop control structures]]: These allow you to repeat parts of a script based on certain conditions.
+* [[Print control structures|Control-structures#Print control structures]]: These allow you to execute parts of a script and send the results to an object.
+* [[Exception handling control structures|Control-structures#Exception handling control structures]]: These allow you to execute parts of a script to handle errors.
 
 > [!CAUTION]
 > Inserting a new line before the `{` that starts the statement block is a syntax error. The block must follow immediately. This prevents some invalid states in the REPL mode.
@@ -21,10 +21,13 @@ It is introduced by the `if` keyword followed by an expression. The statement op
 > [!NOTE]
 > The expression is considered inside the opened block by the `let` [[keyword|Variables#scope]].
 
-The if statement evaluates its expression as a [[boolean|Built-in types#boolean]]. This includes ordinary search expressions using the [[`in` operator|Arithmetic-operations#search-operators]].
+> [!TIP]
+> The condition can declare a variable: `if let line = reader.read() {}`. Put `defined` before the declaration to skip the block only when the value is `none`: `if defined let pos = text.indexOf(':') {}`. See [[Declaring a variable in a condition|Variables#declaring-a-variable-in-a-condition]].
+
+The if statement evaluates its expression as a [[boolean|Built-in-types-boolean]]. This includes ordinary search expressions using the [[in operator|Arithmetic-operations#search-operators]].
 
 > [!IMPORTANT]
-> If the object on the right side of an `in` expression does not overload the `in` method, the object is [[cast|Type casting]] to an [[iterator|Built-in types#iterator]] to use the iterator's method implementation. The method can also return an iterator. In this case, the iterator's `in` method implementation of the returned object is also used.
+> If the object on the right side of an `in` expression does not overload the `in` method, the object is [[cast|Type-casting]] to an [[iterator|Built-in-types-iterator]] to use the iterator's method implementation. The method can also return an iterator. In this case, the iterator's `in` method implementation of the returned object is also used.
 
 ```mn
 if value > 10 {
@@ -82,7 +85,7 @@ It is introduced by the `switch` keyword followed by an expression. The statemen
 
 An entry point is introduced by the `case` keyword followed by a value and finished by the `:` operator.
 
-The result of the expression is compared to the value using the `==` [[operator|Arithmetic operations#Comparison operators]]. If the result of the comparison cast to a [[boolean|Built-in types#boolean]] is `true`, the execution of the part of the script starts from this point.
+The result of the expression is compared to the value using the `==` [[operator|Arithmetic-operations#Comparison operators]]. If the result of the comparison cast to a [[boolean|Built-in-types-boolean]] is `true`, the execution of the part of the script starts from this point.
 
 ```mn
 switch value {
@@ -214,7 +217,10 @@ It is introduced by the `while` keyword followed by an expression. The statement
 > [!NOTE]
 > The expression is considered inside the opened block by the `let` [[keyword|Variables#scope]].
 
-The while statement uses the same kinds of expressions as the [[if statement|Control structures#The if statement]].
+> [!TIP]
+> The condition can declare a variable that is renewed at each iteration: `while let token = reader.read() {}`. With `defined`, the loop stops only when the value is `none`: `while defined let token = reader.read() {}`. See [[Declaring a variable in a condition|Variables#declaring-a-variable-in-a-condition]].
+
+The while statement uses the same kinds of expressions as the [[if statement|Control-structures#The if statement]].
 
 ```mn
 while value > 10 {
@@ -243,7 +249,7 @@ It is introduced by the `for` keyword followed by a [[symbol name|Variables]], t
 The symbol between the `for` keyword and the `in` operator is used to store the current element. These elements must be provided by an iterator. If the result of the expression is not an iterator, the `in` method of the given object is called to get an iterator.
 
 > [!IMPORTANT]
-> If the object given by the expression does not overload the `in` method, the object is [[cast|Type casting]] to an [[iterator|Built-in types#iterator]] to iterate over it. If the method exists but the value returned by the method is not an iterator, the result is also [[cast|Type casting]] to an [[iterator|Built-in types#iterator]] to iterate over it.
+> If the object given by the expression does not overload the `in` method, the object is [[cast|Type-casting]] to an [[iterator|Built-in-types-iterator]] to iterate over it. If the method exists but the value returned by the method is not an iterator, the result is also [[cast|Type-casting]] to an [[iterator|Built-in-types-iterator]] to iterate over it.
 
 ```mn
 for i in 0...count {
@@ -251,7 +257,7 @@ for i in 0...count {
 }
 ```
 
-The for statement can also use several symbols separated by `,`. In this case, a temporary [[iterator|Built-in types#iterator]] will be created with each symbol, and the `:=` method will be used to get the element. This behavior allows you to get each sub-element of an [[iterator|Built-in types#iterator]] element of the object stored in a different symbol. This is useful to iterate over a [[hash|Built-in types#hash]].
+The for statement can also use several symbols separated by `,`. In this case, a temporary [[iterator|Built-in-types-iterator]] will be created with each symbol, and the `:=` method will be used to get the element. This behavior allows you to get each sub-element of an [[iterator|Built-in-types-iterator]] element of the object stored in a different symbol. This is useful to iterate over a [[hash|Built-in-types-hash]].
 
 ```mn
 for key, value in dict {
@@ -327,7 +333,7 @@ let foo =: if test() {
 
 Generator expressions can also be used after the `return` and `yield` keywords.
 
-When a generator expression is wrapped in parentheses, it behaves like a normal expression: the generated [[iterator|Built-in-types#iterator]] itself is returned or yielded.
+When a generator expression is wrapped in parentheses, it behaves like a normal expression: the generated [[iterator|Built-in-types-iterator]] itself is returned or yielded.
 
 ```mn
 def evenValues(values) {
@@ -359,7 +365,7 @@ def makeListShort(from, to) {
 }
 ```
 
-The control structure can also be used between `[` and `]` tokens to generate an [[array|Built-in-types#array]]. In this case, each value of the generated iterator is expanded to set up the array as if the [[unpack|Arithmetic-operations#unpack-operator]] operator was used.
+The control structure can also be used between `[` and `]` tokens to generate an [[array|Built-in-types-array]]. In this case, each value of the generated iterator is expanded to set up the array as if the [[unpack|Arithmetic-operations#unpack-operator]] operator was used.
 
 ```mn
 let foo = [
@@ -381,7 +387,7 @@ print('Hello world!')  // Prints 'Hello world!' to the standard output
 
 The value can also be sent to a custom output.
 
-A custom output description is provided by an expression giving the custom output object. This expression must follow the opening `(` and is followed by a `,` operator. If the value returned is a [[number|Built-in types#number]] or a [[string|Built-in types#string]], a minimal file printer is created with the given file descriptor or file path. Otherwise, the `write` method of the object is called with the value to perform the print.
+A custom output description is provided by an expression giving the custom output object. This expression must follow the opening `(` and is followed by a `,` operator. If the value returned is a [[number|Built-in-types-number]] or a [[string|Built-in-types-string]], a minimal file printer is created with the given file descriptor or file path. Otherwise, the `write` method of the object is called with the value to perform the print.
 
 ```mn
 print(obj, 'Hello world!')  // // Equivalent to obj.write('Hello world!')
@@ -412,7 +418,7 @@ The parametrized print statement allows you to send each value returned by a par
 
 It is introduced by the `print` keyword followed by a custom output description. The statement opens a block of script. Each value obtained in this block is sent to the custom output.
 
-A custom output description starts with a `(` and ends with a `)` and contains an expression giving the custom output object. If the value returned is a [[number|Built-in types#number]] or a [[string|Built-in types#string]], a minimal file printer is created with the given file descriptor or file path. Otherwise, the `write` method of the object is called with each value to perform the print.
+A custom output description starts with a `(` and ends with a `)` and contains an expression giving the custom output object. If the value returned is a [[number|Built-in-types-number]] or a [[string|Built-in-types-string]], a minimal file printer is created with the given file descriptor or file path. Otherwise, the `write` method of the object is called with each value to perform the print.
 
 ```mn
 print (2) {
@@ -441,7 +447,7 @@ try {
 }
 ```
 
-If an exception is raised in a try statement, the execution of the script will continue with the first instruction after the block of the statement. Exceptions raised in[[module loading|Work with modules]] or a [[function call|Built in types#function]] are also handled.
+If an exception is raised in a try statement, the execution of the script will continue with the first instruction after the block of the statement. Exceptions raised in[[module loading|Work-with-modules]] or a [[function call|Built-in-types-function]] are also handled.
 
 An exception is raised with the `raise` keyword followed by an expression. The expression allows you to create an object that will describe the context of the exception.
 
@@ -492,7 +498,7 @@ try {
 ---
 
 <div align="right">
-[[« Type casting|Type-casting]]
+[[« Arithmetic operations|Arithmetic-operations]]
 &nbsp;
 [[Function definition »|Function-definition]]
 </div>

@@ -1,0 +1,13 @@
+# coroutine
+
+This type store a resumable state of an asynchronous function.
+
+No operation is applicable to coroutines.
+
+---
+
+<div align="right">
+[[« function|Built-in-types-function]]
+&nbsp;
+[[library »|Built-in-types-library]]
+</div>

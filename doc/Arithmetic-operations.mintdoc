@@ -1,6 +1,6 @@
 # Arithmetic operations
 
-Operators are used to compute values from [[literals|Built-in types]] or [[variables|Variables]] and create expressions. Operators take one to three values and compute them with a grouping order and a priority level. Some operators can also be overridden in a [[user defined type|User defined types]].
+Operators are used to compute values from [[literals|Built-in-types]] or [[variables|Variables]] and create expressions. Operators take one to three values and compute them with a grouping order and a priority level. Some operators can also be overridden in a [[user defined type|User-defined-types]].
 
 > [!NOTE]
 > Some parts of an expression can be written between the `(` and `)` operators to take the topmost priority level. Those expressions can also contain recursively other expressions between those operators which take a higher level of priority.
@@ -25,8 +25,9 @@ Each operator has a priority level and a grouping order. It allows writing a ful
 | 12 | `+`, `-` | Left-to-right |
 | 13 | `*`, `/`, `%` | Left-to-right |
 | 14 | `!`, `not`, `~`, `defined`, `typeof`, `membersof` | Right-to-left |
-| 15 | `++`, `--`, `**` | Left-to-right |
-| 16 (highest) | `.`, `()`, `[]`, `{}` | Left-to-right |
+| 15 | `as` | Left-to-right |
+| 16 | `++`, `--`, `**` | Left-to-right |
+| 17 (highest) | `.`, `()`, `[]`, `{}` | Left-to-right |
 
 ## Move assignment
 
@@ -50,19 +51,19 @@ Those operators are not applicable to variables with a constant reference.
 
 ## Copy assignment
 
-The copy assignment operator [[casts|Type casting]] a value to the type of the value referenced by a [[variable|Variables]] and replaces the current value of the variable. Once replaced, any variables referencing this value will give the new value.
+The copy assignment operator [[casts|Type-casting]] a value to the type of the value referenced by a [[variable|Variables]] and replaces the current value of the variable. Once replaced, any variables referencing this value will give the new value.
 
-This operator can be overridden by [[user defined types|User defined types]] to define how to [[cast|Type casting]] the expression and change its value. If the type does not override this operator, it will only be applicable to values of the same type (because no [[cast|Type casting]] method is defined) and will clone the value of each member of the object.
+This operator can be overridden by [[user defined types|User-defined-types]] to define how to [[cast|Type-casting]] the expression and change its value. If the type does not override this operator, it will only be applicable to values of the same type (because no [[cast|Type-casting]] method is defined) and will clone the value of each member of the object.
 
 | Operator | Description | Override |
 |----------|-------------|----------|
 | `:=` | Copy the value of the right part to the value of the variable on the left part | Yes |
 
-This operator is not applicable to the type [[package|Built-in types#package]] and to variables with a constant value.
+This operator is not applicable to the type [[package|Built-in-types-package]] and to variables with a constant value.
 
 ## Function call
 
-The function call operator is mainly used to call [[functions|Built-in types#function]]. An expression list can be passed between the `(` and `)` operators. The number of expressions in the list will change the behavior of the operator and can eventually generate an error if the number is not handled. Many types can handle this operator and it can also be overridden by [[user defined types|User defined types]].
+The function call operator is mainly used to call [[functions|Built-in-types-function]]. An expression list can be passed between the `(` and `)` operators. The number of expressions in the list will change the behavior of the operator and can eventually generate an error if the number is not handled. Many types can handle this operator and it can also be overridden by [[user defined types|User-defined-types]].
 
 | Operator | Description | Override |
 |----------|-------------|----------|
@@ -70,10 +71,10 @@ The function call operator is mainly used to call [[functions|Built-in types#fun
 
 This operator is applicable to the following types:
 
-* [[number|Built-in types#number]], [[boolean|Built-in types#boolean]]: Create a constant copy of the value (takes no parameters)
-* [[function|Built-in types#function]]: Call the function with the parameters
-* [[object|User defined types]]: Call the operator overload or create a constant copy of the object if not overloaded
-* [[class|User defined types]]: Create a new instance and call the `new` member with the parameters
+* [[number|Built-in-types-number]], [[boolean|Built-in-types-boolean]]: Create a constant copy of the value (takes no parameters)
+* [[function|Built-in-types-function]]: Call the function with the parameters
+* [[object|User-defined-types]]: Call the operator overload or create a constant copy of the object if not overloaded
+* [[class|User-defined-types]]: Create a new instance and call the `new` member with the parameters
 
 > [!NOTE]
 > If the function call operator is used alongside the `.` operator, the value on the left of this operator is added as the first parameter of the list unless the called value is global. The type and package of this value are also associated with the new context created by the operator.
@@ -87,7 +88,7 @@ var list = [0, 1, 2]
 sum(*list) // is equivalent to sum(0, 1, 2)
 ```
 
-The unpack operator can also be used to expand each element to initialize an [[array|Built-in-types#array]] or an [[iterator|Built-in-types#iterator]].
+The unpack operator can also be used to expand each element to initialize an [[array|Built-in-types-array]] or an [[iterator|Built-in-types-iterator]].
 
 ```mn
 // with myIterator = (3, 4, 5)
@@ -118,7 +119,7 @@ Arithmetic operators are used to perform mathematical operations like addition, 
 
 ## Comparison operators
 
-Comparison operators are used to compare values. They return either `true` or `false` according to the condition. They are typically used by the [[control structures|Control structures]].
+Comparison operators are used to compare values. They return either `true` or `false` according to the condition. They are typically used by the [[control structures|Control-structures]].
 
 | Operator | Description | Override |
 |----------|-------------|----------|
@@ -143,7 +144,7 @@ Comparison operators are used to compare values. They return either `true` or `f
 
 ## Logical operators
 
-Logical operators are used to compare [[boolean|Built-in types#boolean]] values. They can also be overridden to apply the same behavior to [[user defined types|User defined types]].
+Logical operators are used to compare [[boolean|Built-in-types-boolean]] values. They can also be overridden to apply the same behavior to [[user defined types|User-defined-types]].
 
 | Operator | Description | Override |
 |----------|-------------|----------|
@@ -159,7 +160,7 @@ not true        // gives false
 
 ## Bitwise operators
 
-Bitwise operators act on operands as if they were strings of binary digits. They operate bit by bit. They can also be overridden to apply the same behavior to [[user defined types|User defined types]].
+Bitwise operators act on operands as if they were strings of binary digits. They operate bit by bit. They can also be overridden to apply the same behavior to [[user defined types|User-defined-types]].
 
 | Operator | Description | Override |
 |----------|-------------|----------|
@@ -172,7 +173,7 @@ Bitwise operators act on operands as if they were strings of binary digits. They
 
 ## Range operators
 
-Range operators create an [[iterator|Built-in types#iterator]] on a range of values. They can also be overridden to apply the same behavior to [[user defined types|User defined types]].
+Range operators create an [[iterator|Built-in-types-iterator]] on a range of values. They can also be overridden to apply the same behavior to [[user defined types|User-defined-types]].
 
 | Operator | Description | Override |
 |----------|-------------|----------|
@@ -186,7 +187,7 @@ Range operators create an [[iterator|Built-in types#iterator]] on a range of val
 
 ## Subscript operators
 
-Subscript operators are used to access a sub-element of a value. Sub-elements can be accessed for reading or for writing. A different behavior can be defined in both cases. They can also be overridden to apply the same behavior to [[user defined types|User defined types]].
+Subscript operators are used to access a sub-element of a value. Sub-elements can be accessed for reading or for writing. A different behavior can be defined in both cases. They can also be overridden to apply the same behavior to [[user defined types|User-defined-types]].
 
 | Operator | Description | Override |
 |----------|-------------|----------|
@@ -205,22 +206,22 @@ a[1] = 'z'  // a gives now ['a', 'z', 'c']
 
 Those operators are applicable to the following types:
 
-* [[number|Built-in types#number]]: Access the digit at the given index
-* [[function|Built-in types#function]]: Access the sub-function with the given number of parameters
-* [[object|User defined types]]: Access the sub-element associated with the given key/index
+* [[number|Built-in-types-number]]: Access the digit at the given index
+* [[function|Built-in-types-function]]: Access the sub-function with the given number of parameters
+* [[object|User-defined-types]]: Access the sub-element associated with the given key/index
 
 ## Search operators
 
-Search operators are used to search a sub-element of a value. The `in` operator can be used in any expression and can also be overridden to search over a [[user defined type|User defined types]].
+Search operators are used to search a sub-element of a value. The `in` operator can be used in any expression and can also be overridden to search over a [[user defined type|User-defined-types]].
 
 | Operator | Description | Override |
 |----------|-------------|----------|
 | `in` | Search element in value | Yes |
 | `!in`, `not in` | Search element not in value | No |
 
-If the `in` operator is used in a `for` structure, it will return an [[iterator|Built-in types#iterator]] on each sub-element of the value. Each sub-element will be moved to the left part of the expression one after the other on each loop turn. The `!in` or `not in` operator cannot be used in a `for` structure.
+If the `in` operator is used in a `for` structure, it will return an [[iterator|Built-in-types-iterator]] on each sub-element of the value. Each sub-element will be moved to the left part of the expression one after the other on each loop turn. The `!in` or `not in` operator cannot be used in a `for` structure.
 
-Outside of a `for` structure, the `in` operator returns a [[boolean|Built-in types#boolean]] indicating whether the sub-element was found or not in the value. The `!in` or `not in` operator will invert the result of the `in` operator.
+Outside of a `for` structure, the `in` operator returns a [[boolean|Built-in-types-boolean]] indicating whether the sub-element was found or not in the value. The `!in` or `not in` operator will invert the result of the `in` operator.
 
 ```mn
 if 10 in 0..5 {
@@ -238,7 +239,7 @@ for i in 0..5 {
 
 ## Match operators
 
-Match operators are commonly used to test a [[regex|Built-in types#regex]] over an expression. They can also be overridden to apply the same behavior to [[user defined types|User defined types]].
+Match operators are commonly used to test a [[regex|Built-in-types-regex]] over an expression. They can also be overridden to apply the same behavior to [[user defined types|User-defined-types]].
 
 | Operator | Description | Override |
 |----------|-------------|----------|
@@ -251,7 +252,7 @@ Match operators are commonly used to test a [[regex|Built-in types#regex]] over 
 ```
 
 > [!NOTE]
-> These operators are also applicable to the type [[string|Built-in types#string]]. In this case, the right operand is [[cast|Type casting]] to a [[regex|Built-in types#regex]] and the same operator is used with `self` as the right operand.
+> These operators are also applicable to the type [[string|Built-in-types-string]]. In this case, the right operand is [[cast|Type-casting]] to a [[regex|Built-in-types-regex]] and the same operator is used with `self` as the right operand.
 
 ## Conditional operator
 
@@ -274,6 +275,7 @@ Meta operators are used to get meta information on values.
 | `defined` | Defined variable - `true` if the variable is fully defined | No |
 | `typeof` | Provide the type of the value | No |
 | `membersof` | Provide the list of members of the value | No |
+| `as` | Assert the [[type|Type-annotations#the-as-operator]] of the value | No |
 
 The `defined` operator compares the value to `none` to check if the variable is defined. It can also check a full path to a member variable with only one expression.
 
@@ -282,7 +284,9 @@ defined foo.bar.member // equivalent to :
                        // not (foo is none) and not (foo.bar is none) and not (foo.bar.member is none)
 ```
 
-The `typeof` operator provides the type of the value as a [[string|Built-in types#string]].
+In the condition of a control structure, `defined` can also be placed before a variable declaration: [[Declaring a variable in a condition|Variables#declaring-a-variable-in-a-condition]].
+
+The `typeof` operator provides the type of the value as a [[string|Built-in-types-string]].
 
 ```mn
 typeof 0           // gives 'number'
@@ -290,16 +294,26 @@ typeof ''          // gives 'string'
 typeof System.File // gives 'System.File'
 ```
 
-The `membersof` operator provides the list of members of the value as an [[array|Built-in types#array]] of [[strings|Built-in types#string]].
+The `membersof` operator provides the list of members of the value as an [[array|Built-in-types-array]] of [[strings|Built-in-types-string]].
 
 ```mn
 membersof ()  // gives [':=', 'each', 'isEmpty', 'next', 'value']
 ```
 
+The `as` operator gives the value the type written on its right. A value of a built-in type is [[cast|Type-casting]] to this type, and an instance is checked against a class. An `invalid conversion` error is generated when the value cannot be converted. The compiler knows the result as having this type. The right operand is a class, or a string such as the ones returned by `typeof`: the [[type annotations|Type-annotations]] are not accepted.
+
+```mn
+'5' as 'number'     // gives 5
+'text' as 'none'  // error, invalid conversion from 'string' to 'none'
+foo as System.File  // gives foo if it is a System.File or an instance of a class derived from it
+```
+
+The `as` operator does not convert a value: see [[Type casting|Type-casting]] for that.
+
 ---
 
 <div align="right">
-[[« Built-in types|Built-in-types]]
+[[« Modifiers|Modifiers]]
 &nbsp;
-[[Type casting »|Type-casting]]
+[[Control structures »|Control-structures]]
 </div>

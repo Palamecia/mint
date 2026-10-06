@@ -12,21 +12,64 @@ When data of different types are passed to those operators, an automatic cast is
 
 The following table shows the available cast mechanisms:
 
-|  _from / to_  | none | null | boolean | number | string | regex | array | hash | iterator | package | function | library | libobject |
-|---------------|------|------|---------|--------|--------|-------|-------|------|----------|---------|----------|---------|-----------|
-| **none**      |      |      | &check; |        | &check; | &check; | &check; | &check; | &check; |  |          |         |           |
-| **null**      |      |      | &check; |        | &check; | &check; | &check; | &check; | &check; |  |          |         |           |
-| **boolean**   |      |      |         | &check; | &check; | &check; | &check; | &check; | &check; | |          |         |           |
-| **number**    |      |      | &check; |        | &check; | &check; | &check; | &check; | &check; |  |          |         |           |
-| **string**    |      |      | &check; | &check; |       | &check; | &check; | &check; | &check; |   |          |         |           |
-| **regex**     |      |      | &check; |        | &check; |      | &check; | &check; | &check; |     |          |         |           |
-| **array**     |      |      | &check; |        | &check; | &check; |    | &check; | &check; |       |          |         |           |
-| **hash**      |      |      | &check; |        | &check; | ?    | &check; |    | &check;  |         |          |         |           |
-| **iterator**  |      |      | &check; | &check; | &check; | &check; | &check; | &check; | |         |          |         |           |
-| **package**   |      |      | &check; |        | &check; | &check; | &check; | ? | &check; |        |          |         |           |
-| **function**  |      |      | &check; |        | &check; | &check; | &check; | ? | &check; |        |          |         |           |
-| **library**   |      |      | &check; |        | &check; | &check; | &check; | ? | &check; |        |          |         |           |
-| **libobject** |      |      | &check; |        | &check; | &check; | &check; | ? | &check; |        |          |         |           |
+| Source (`from`) | `boolean` | `number` | `string` | `regex` | `array` | `hash` | `iterator` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`none`** | &#x1F7E2; | &#x26AA; | &#x1F7E2; | &#x1F7E2; | &#x1F7E2; | &#x1F7E2; | &#x1F7E2; |
+| **`null`** | &#x1F7E2; | &#x26AA; | &#x1F7E2; | &#x1F7E2; | &#x1F7E2; | &#x1F7E2; | &#x1F7E2; |
+| **`boolean`** | &#x2796; | &#x1F7E2; | &#x1F7E2; | &#x1F7E2; | &#x1F7E2; | &#x1F7E2; | &#x1F7E2; |
+| **`number`** | &#x1F7E2; | &#x2796; | &#x1F7E2; | &#x1F7E2; | &#x1F7E2; | &#x1F7E2; | &#x1F7E2; |
+| **`string`** | &#x1F7E2; | &#x1F7E2; | &#x2796; | &#x1F7E2; | &#x1F7E2; | &#x1F7E2; | &#x1F7E2; |
+| **`regex`** | &#x1F7E2; | &#x26AA; | &#x1F7E2; | &#x2796; | &#x1F7E2; | &#x1F7E2; | &#x1F7E2; |
+| **`array`** | &#x1F7E2; | &#x26AA; | &#x1F7E2; | &#x1F7E2; | &#x2796; | &#x1F7E2; | &#x1F7E2; |
+| **`hash`** | &#x1F7E2; | &#x26AA; | &#x1F7E2; | &#x1F7E1; | &#x1F7E2; | &#x2796; | &#x1F7E2; |
+| **`iterator`** | &#x1F7E2; | &#x1F7E2; | &#x1F7E2; | &#x1F7E2; | &#x1F7E2; | &#x1F7E2; | &#x2796; |
+| **`package`** | &#x1F7E2; | &#x26AA; | &#x1F7E2; | &#x1F7E2; | &#x1F7E2; | &#x1F7E1; | &#x1F7E2; |
+| **`function`** | &#x1F7E2; | &#x26AA; | &#x1F7E2; | &#x1F7E2; | &#x1F7E2; | &#x1F7E1; | &#x1F7E2; |
+| **`library`** | &#x1F7E2; | &#x26AA; | &#x1F7E2; | &#x1F7E2; | &#x1F7E2; | &#x1F7E1; | &#x1F7E2; |
+| **`libobject`** | &#x1F7E2; | &#x26AA; | &#x1F7E2; | &#x1F7E2; | &#x1F7E2; | &#x1F7E1; | &#x1F7E2; |
+
+> **Legend:** &#x1F7E2; Supported · &#x1F7E1; Conditional / Partial · &#x26AA; Not supported · &#x2796; Same type
+
+> [!NOTE]
+> *Implicit conversions to `none`, `null`, `package`, `function`, `library`, or `libobject` are not supported.*
+
+## Conversion functions
+
+A conversion to a built-in type is done by a function whose name is `to` followed by the name of the type: `toNumber`, `toBoolean`, `toString`, `toRegex`, `toArray` and `toHash`. The virtual machine uses them for the implicit conversions described in this page. They can also be called explicitly:
+
+```mn
+'5'.toNumber()       // 5
+(5).toString()       // '5'
+```
+
+Each function proceeds in the same order:
+
+1. if the value already has the target type, the value itself is returned
+2. if the value provides a member with the name of the function, the result of calling it is returned
+3. otherwise, the cast described in the next sections is applied
+
+A class can therefore define how its instances are converted by providing the member:
+
+```mn
+class Temperature {
+    def new(self, degrees) {
+        self.degrees = degrees
+    }
+
+    def toString(self) {
+        return 'T=' + self.degrees
+    }
+
+    - degrees = 0
+}
+
+Temperature(21).toString()   // 'T=21'
+```
+
+> [!NOTE]
+> These functions convert a value. To check that a value has a given type without changing it, use the [[as operator|Type-annotations#the-as-operator]].
+
+The conversion functions of the other types of the standard library are documented in the module of the target type. Unlike the functions above, they are never called implicitly.
 
 ## Cast from none
 
@@ -145,7 +188,7 @@ The following table shows the available cast mechanisms:
 ---
 
 <div align="right">
-[[« Arithmetic operations|Arithmetic-operations]]
+[[« Type annotations|Type-annotations]]
 &nbsp;
-[[Control structures »|Control-structures]]
+[[Work with modules »|Work-with-modules]]
 </div>

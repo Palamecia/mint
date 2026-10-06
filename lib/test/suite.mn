@@ -133,7 +133,7 @@ package Test {
 
 			options.parse(args)
 
-			var mainModule = options.getScript()
+			var mainModule = options.getScriptPath()
 			var dir = mainModule.getDirectory()
 			var found = 0
 

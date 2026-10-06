@@ -1,0 +1,155 @@
+# Quick tour
+
+This page shows the main ideas of the language in a few minutes. Each part links to the page that describes it in detail.
+
+## Running a script
+
+A script is a text file with the `.mn` extension.
+
+```mn
+print('Hello world !\n')
+```
+
+```shell
+mint hello.mn
+```
+
+See [[Introduction|Introduction#running-mint]] for the other ways of running mint.
+
+## Variables and values
+
+A variable is created by assigning a value. Variables are not typed: values are.
+
+```mn
+count = 5               // the variable is created by the assignment
+let name = 'mint'       // a variable that only exists in the current block
+const answer = 42       // a variable that cannot be assigned again
+```
+
+The values come from a small set of [[built-in types|Built-in-types]]: `none`, `null`, `boolean`, `number`, `string`, `regex`, `array`, `hash`, `iterator`, `function` and a few others.
+
+```mn
+let list = [1, 2, 3]
+let ages = {'alice' : 31, 'bob' : 27}
+```
+
+See [[Variables]] and [[Modifiers]].
+
+## Operators and conversions
+
+The usual [[operators|Arithmetic-operations]] are available. When values of different types meet in an operation, the right part is converted to the type of the left part: see [[Type casting|Type-casting]].
+
+```mn
+let total = 1 + 2 * 3     // 7
+let text = 'n=' + 5       // 'n=5'
+```
+
+## Control structures
+
+```mn
+if total > 5 {
+    print('big\n')
+} else {
+    print('small\n')
+}
+
+for let item in [1, 2, 3] {
+    print('{}\n'.format(item))
+}
+```
+
+A condition can declare a variable and test its value at the same time:
+
+```mn
+let text = 'key:value'
+
+if let pos = text.indexOf(':') {           // the block is skipped if pos is false, for example 0
+    print(pos)
+}
+
+if defined let pos = text.indexOf(':') {   // the block is skipped only if pos is none
+    print(pos)
+}
+```
+
+See [[Control structures|Control-structures]] and [[Declaring a variable in a condition|Variables#declaring-a-variable-in-a-condition]].
+
+## Functions
+
+```mn
+def greet(name) {
+    return 'Hello ' + name
+}
+
+print(greet('world') + '\n')
+```
+
+A function can also be written as a value and stored in a variable. See [[Function definition|Function-definition]].
+
+## Classes
+
+```mn
+class Animal {
+    def new(self, name) {
+        self.name = name
+    }
+
+    def speak(self) {
+        return self.name + ' makes a sound'
+    }
+
+    - name = ''
+}
+
+class Dog : Animal {
+    override def speak(self) {
+        return self.name + ' barks'
+    }
+}
+
+print(Dog('Rex').speak() + '\n')
+```
+
+The `new` member is the constructor: it initializes the instance, and the end of the constructor gives the instance. See [[User defined types|User-defined-types]].
+
+## Type annotations
+
+Types are optional. When they are written, the compiler checks them before the script runs.
+
+```mn
+def length(text: string) -> number {
+    return text.size()
+}
+
+length(5)     // error: cannot pass 'number' value to parameter 'text' of type 'string'
+```
+
+A value without type annotation is *unknown* and cannot be given where a type is expected. The `as` operator gives it a type when the script runs, converting it if needed:
+
+```mn
+def process(value) {
+    return length(value as 'string')
+}
+```
+
+See [[Type annotations|Type-annotations]].
+
+## Modules
+
+A script can load other modules with `load`. The modules of the standard library are loaded by name.
+
+```mn
+load mint.string
+
+print(trim('  hello  ') + '\n')
+```
+
+When a directory contains a `main.mn` file, the directory itself can be run: `mint ./my-app`. See [[Work with modules|Work-with-modules]].
+
+---
+
+<div align="right">
+[[« Introduction|Introduction]]
+&nbsp;
+[[Variables »|Variables]]
+</div>

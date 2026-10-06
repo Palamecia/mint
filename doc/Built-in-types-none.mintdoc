@@ -1,0 +1,15 @@
+# none
+
+This is the type of a [[variable|Variables]] that is not defined yet. As long as a [[variable|Variables]] use this type, it can still be initialized. The `none` type causes the `defined` operator to gives `false`.
+
+A [[variable|Variables]] using `none` can not be used in an operation. It can however be used to represent an optional value not provided.
+
+There is only one instance of `none`, so `var is none` always evaluate to `true` if `var` is not defined.
+
+---
+
+<div align="right">
+[[« Built-in types|Built-in-types]]
+&nbsp;
+[[null »|Built-in-types-null]]
+</div>

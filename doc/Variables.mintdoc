@@ -7,7 +7,7 @@ Variables are symbols used to store values. In mint, a variable can be any seque
 * A variable name cannot contain a blank character (any character with a UTF-8 code lower than 0x33).
 * A variable name cannot start with a number (any character with a UTF-8 code between 0x48 and 0x57).
 * A variable name cannot contain an operator (`$`, `@`, `+`, `-`, `*`, `/`, `%`, `!`, `~`, `=`, `:`, `.`, `,`, `(`, `)`, `[`, `\`, `]`, `{`, `}`, `<`, `>`, `?`, `^`, `|`, `&`, `#`, `;`).
-* A variable name cannot be a reserved word (`and`, `async`, `await`, `assert`, `break`, `case`, `catch`, `class`, `const`, `continue`, `def`, `default`, `defined`, `elif`, `else`, `enum`, `exit`, `false`, `final`, `for`, `if`, `in`, `is`, `let`, `lib`, `load`, `membersof`, `none`, `not`, `null`, `or`, `override`, `package`, `print`, `raise`, `return`, `switch`, `true`, `try`, `typeof`, `var`, `while`, `xor`, `yield`).
+* A variable name cannot be a reserved word (`and`, `as`, `async`, `await`, `assert`, `break`, `case`, `catch`, `class`, `const`, `continue`, `def`, `default`, `defined`, `elif`, `else`, `enum`, `exit`, `false`, `final`, `for`, `if`, `in`, `is`, `let`, `lib`, `load`, `membersof`, `none`, `not`, `null`, `or`, `override`, `package`, `print`, `raise`, `return`, `switch`, `true`, `try`, `typeof`, `var`, `while`, `xor`, `yield`).
 
 ```mn
 myVar = 5        // myVar is a variable
@@ -48,7 +48,9 @@ a := 10 // a and b now give 10
 c := 10 // c now gives 10, d gives 5
 ```
 
-Variables are not typed; values are. Values of different types can be assigned to the same variable. The type of the value referenced by a variable can be retrieved using the `typeof` operator.
+### Values and types
+
+Variables are not typed by default; values are. Values of different types can be assigned to the same variable. The type of the value referenced by a variable can be retrieved using the `typeof` operator.
 
 ```mn
 foo = 'bar' // ok, typeof foo now gives 'string'
@@ -57,43 +59,12 @@ foo = 5     // ok, typeof foo now gives 'number'
 foo := []   // error, invalid conversion from 'array' to 'number'
 ```
 
+> [!TIP]
+> A variable, a parameter or a returned value can also be given an optional [[type annotation|Type-annotations]], so that the compiler checks the values it receives.
+
 ## Access modifiers
 
-By default, both the reference and value of a variable can be modified. To change this behavior, variables can be declared with access modifiers. Access modifiers can only be added to a variable that is not already defined (`defined` returns false). To add an access modifier to a new variable, a prefix can be added before the variable name in the variable initialization.
-
-The following access modifiers can be added to any variable:
-
-* `$` (**constant reference**): the reference of the variable cannot be modified. The operator `=` is no longer applicable to the variable.
-* `%` (**constant value**): the value of the variable cannot be modified. The operator `:=` is no longer applicable to the variable.
-* `@` (**global reference**): the variable is global. It can be accessed from anywhere in the script.
-
-The keyword `const` can also be used as an alias for `$%`.
-
-```mn
-$foo = 5
-foo = 10  // error: invalid modification of constant reference
-foo := 20 // ok
-
-%bar = 5
-bar = 10  // ok
-bar := 20 // error: invalid modification of constant value
-```
-
-When a variable with the **constant value** modifier is assigned to another variable, the value referenced by the source variable is copied to the target variable unless the target variable also has the **constant value** modifier. This prevents the modification of the constant value.
-
-```mn
-foo = %bar = 5
-foo is bar // gives false
-foo := 10  // foo now gives 10, bar gives 5
-```
-
-Creating a variable with an access modifier ensures that the symbol references a local variable in this [[context|Function-definition#context]]. The `var` keyword can be used like an access modifier to create a local standard variable. A local variable cannot be declared twice.
-
-```mn
-@myVar = null   // myVar is now a global variable
-var myVar = 0   // myVar is now a local variable
-const myVar = 5 // error: myVar is already defined
-```
+The modifiers of a variable (`$`, `%`, `@`, `const`, `var`) change how its value is stored and who can reach it. They are described on the [[Modifiers#access-modifiers|Modifiers]] page, with the modifiers of the members of a class.
 
 ## Scope
 
@@ -111,6 +82,35 @@ defined myVar        // gives false
 
 > [!WARNING]
 > The `let` keyword will ensures that the symbol references a local variable in the current block. A local variable cannot be declared twice. The `let` keyword used alone is equivalent to `let var`.
+
+### Declaring a variable in a condition
+
+The condition of an `if`, an `elif` or a `while` can declare a variable with the `let` keyword. The variable is scoped to the block opened by the structure: it is available where it is used and does not exist after it.
+
+```mn
+if let line = reader.read() {
+    print(line)    // line is declared in this block
+}
+                   // line is not defined here
+```
+
+The value of the declaration is the condition: it is converted to a [[boolean|Built-in-types-boolean]], so the block is skipped for `none`, but also for `null`, `0` or `false`.
+
+To test only that the value is not `none`, put the `defined` operator before the declaration. This is a pattern matching: the block is executed whatever the value is, as long as the value exists.
+
+```mn
+if defined let pos = text.indexOf(':') {
+    print(pos)     // pos can be 0, the block is executed
+}
+```
+
+| Condition | The block is skipped when the value is |
+|-----------|----------------------------------------|
+| `if let x = value {}` | `none`, `null`, `false`, `0`... |
+| `if defined let x = value {}` | `none` |
+
+> [!NOTE]
+> The pattern works with every declaration prefix that accepts a [[type annotation|Type-annotations]]: `let`, `var`, `const`, `%` and `$`. It is accepted in the condition of the `if`, `elif` and `while` statements, and in the stop condition of the [[custom for statement|Control-structures#the-custom-for-statement]].
 
 ## Variable symbols
 
@@ -130,7 +130,7 @@ Values can be assigned to multiple variables using a comma-separated list of var
 a, b, c = (1, 2, 3) // a gives 1, b gives 2 and c gives 3
 ```
 
-Each variable of this list can also have an [[access modifier|Variables#access-modifiers]] that will be applied to the created variable.
+Each variable of this list can also have an [[access modifier|Modifiers#access-modifiers]] that will be applied to the created variable.
 
 ```mn
 var a, const b, @c = (1, 2, 3)
@@ -143,12 +143,12 @@ var (a, b, c) = (1, 2, 3) // Same as var a, var b, var c = (1, 2, 3)
 ```
 
 > [!NOTE]
-> This mechanism creates an [[iterator|Built-in-types#iterator]] behind the scenes and calls the `:=` operator to assign each variable with the values on the right part.
+> This mechanism creates an [[iterator|Built-in-types-iterator]] behind the scenes and calls the `:=` operator to assign each variable with the values on the right part.
 
 ---
 
 <div align="right">
-[[« Introduction|Introduction]]
+[[« Quick tour|Quick-tour]]
 &nbsp;
-[[Built-in types »|Built-in-types]]
+[[Modifiers »|Modifiers]]
 </div>

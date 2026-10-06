@@ -7,35 +7,93 @@ load serializer.text-stream
 	const def testOpenClose(self) {
 
 		let f = System.FileStream()
-		self.expectEqual(false, f.isOpen())
+		self.expectEqual(f.isOpen(), false)
 
 		f.open(System.FS.getStandardPath(System.StandardPath.Temporary, 'test'), 'w')
-		self.expectEqual(true, f.isOpen())
+		self.expectEqual(f.isOpen(), true)
 
 		f.close()
-		self.expectEqual(false, f.isOpen())
+		self.expectEqual(f.isOpen(), false)
 
 		f.open(System.FS.getStandardPath(System.StandardPath.Temporary, 'test'), 'w')
-		self.expectEqual(true, f.isOpen())
+		self.expectEqual(f.isOpen(), true)
 	}
 
 	const def testReadWrite(self) {
 		
 		let writeFile = System.open(System.FS.getStandardPath(System.StandardPath.Temporary, 'test'), 'w')
-		self.expectEqual('System.FileStream', typeof writeFile)
-		self.expectEqual(true, writeFile.isOpen())
+		self.expectEqual(typeof writeFile, 'System.FileStream')
+		self.expectEqual(writeFile.isOpen(), true)
 
 		let writeStream = Serializer.TextStream(writeFile)
-		self.expectEqual('Serializer.TextStream', typeof writeStream)
+		self.expectEqual(typeof writeStream, 'Serializer.TextStream')
 		print(writeStream, 'test')
 		writeFile.close()
 
 		let readFile = System.open(System.FS.getStandardPath(System.StandardPath.Temporary, 'test'))
-		self.expectEqual('System.FileStream', typeof readFile)
-		self.expectEqual(true, readFile.isOpen())
+		self.expectEqual(typeof readFile, 'System.FileStream')
+		self.expectEqual(readFile.isOpen(), true)
 
 		let readStream = Serializer.TextStream(readFile)
-		self.expectEqual('Serializer.TextStream', typeof readStream)
-		self.expectEqual('test', readStream.read())
+		self.expectEqual(typeof readStream, 'Serializer.TextStream')
+		self.expectEqual(readStream.read(), 'test')
+	}
+	
+	const def testFileNameParts(self) {
+
+		let simple = System.File('main.mn')
+		self.expectEqual(simple.getName(), 'main.mn')
+		self.expectEqual(simple.getBaseName(), 'main')
+		self.expectEqual(simple.getCompleteBaseName(), 'main')
+		self.expectEqual(simple.getSuffix(), 'mn')
+		self.expectEqual(simple.getCompleteSuffix(), 'mn')
+
+		let archive = System.File('/var/tmp/archive.tar.gz')
+		self.expectEqual(archive.getName(), 'archive.tar.gz')
+		self.expectEqual(archive.getBaseName(), 'archive')
+		self.expectEqual(archive.getCompleteBaseName(), 'archive.tar')
+		self.expectEqual(archive.getSuffix(), 'gz')
+		self.expectEqual(archive.getCompleteSuffix(), 'tar.gz')
+
+		let noExt = System.File('/usr/local/bin/my-app')
+		self.expectEqual(noExt.getName(), 'my-app')
+		self.expectEqual(noExt.getBaseName(), 'my-app')
+		self.expectEqual(noExt.getCompleteBaseName(), 'my-app')
+		self.expectEqual(noExt.getSuffix(), '')
+		self.expectEqual(noExt.getCompleteSuffix(), '')
+	}
+
+	const def testDirectoryTrailingSeparators(self) {
+
+		let dir = System.File('/opt/packages/my-app/')
+		self.expectEqual(dir.getName(), 'my-app')
+		self.expectEqual(dir.getBaseName(), 'my-app')
+		self.expectEqual(dir.getCompleteBaseName(), 'my-app')
+		self.expectEqual(dir.getSuffix(), '')
+		self.expectEqual(dir.getCompleteSuffix(), '')
+
+		let dottedDir = System.File('/opt/packages/my.app.v1///')
+		self.expectEqual(dottedDir.getName(), 'my.app.v1')
+		self.expectEqual(dottedDir.getBaseName(), 'my')
+		self.expectEqual(dottedDir.getCompleteBaseName(), 'my.app')
+		self.expectEqual(dottedDir.getSuffix(), 'v1')
+		self.expectEqual(dottedDir.getCompleteSuffix(), 'app.v1')
+	}
+
+	const def testEdgeCasePaths(self) {
+
+		let empty = System.File('')
+		self.expectEqual(empty.getName(), '')
+		self.expectEqual(empty.getBaseName(), '')
+		self.expectEqual(empty.getCompleteBaseName(), '')
+		self.expectEqual(empty.getSuffix(), '')
+		self.expectEqual(empty.getCompleteSuffix(), '')
+
+		let root = System.File('///')
+		self.expectEqual(root.getName(), '')
+		self.expectEqual(root.getBaseName(), '')
+		self.expectEqual(root.getCompleteBaseName(), '')
+		self.expectEqual(root.getSuffix(), '')
+		self.expectEqual(root.getCompleteSuffix(), '')
 	}
 }

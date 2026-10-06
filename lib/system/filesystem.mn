@@ -75,12 +75,15 @@ package System {
      * access standard locations.
      */
     @class FileSystem {
-        
-		/// Native path separator: "/" under Unix and "\" under Windows.
+
+        /// Native directory separator: `'/'` on Unix and `'\\'` on Windows.
 		@const Separator
 
-		/// Pattern used to search for a separator in a path.
+		/// Pattern used to match a directory separator in a path.
 		@const SeparatorPattern
+
+		/// Native environment path list separator: `':'` on Unix and `';'` on Windows.
+		@const PathSeparator
 
         /// Internal constructor.
         ~ const new
@@ -128,10 +131,12 @@ package System {
         }
 
         /// Global library handle.
-        - @const g_lib = lib('libmint-system')
+        - @const g_lib: library = lib('libmint-system')
     }
 
-	System.FileSystem.Separator = lib('libmint-system').call('mint_directory_native_separator')
+    const g_lib: library = lib('libmint-system')
+	System.FileSystem.Separator = g_lib.call('mint_directory_native_separator')
+    System.FileSystem.PathSeparator = g_lib.call('mint_fs_native_path_separator')
 	System.FileSystem.SeparatorPattern = /[\\\/]/
 
     /// Global file system instance

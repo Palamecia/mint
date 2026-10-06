@@ -1,0 +1,46 @@
+# function
+
+This type store a reusable piece of script. It can be created with the `def` keyword. See [[this section|Function-definition]] for details on how to define a function. The most basic function definition is `def {}`. A function can store several pieces of script as long as they have a different number of parameters.
+
+Only 3 operators are applicable to a function:
+
+* The `+` operator create a new function which is the concatenation of two functions with a different number of parameters.
+
+```mn
+let min = def (a, b) {
+    return a < b ? a : b
+}
+
+let bound = def (min, val, max) {
+    return min < val ? (max > val ? val : max) : min
+}
+
+let limit = min + bound
+```
+
+* The `()` operator call the function. A list of expressions can be passed between the `(` and `)` operators as parameters. This operator gives the result of the function or `none` if the function does not return a value.
+
+```mn
+let f = def (a, b) {
+    return a + b
+}
+
+f(5, 2) // gives 7
+```
+
+* The `[]` operator gives the sub-function which take the number of parameter passed between the `[` and `]` operators. If the function does not contain a sub-function which take this number of parameters, `none` is returned. A variadic function can be retrieved by applying the `~` operator to the number corresponding to the minimum number of parameters of the function.
+
+```mn
+limit[2] // gives a function equivalent to min
+```
+
+> [!NOTE]
+> A [[variable|Variables]] name can be inserted after the `def` keyword to create a [[variable|Variables]] storing this function.
+
+---
+
+<div align="right">
+[[« package|Built-in-types-package]]
+&nbsp;
+[[coroutine »|Built-in-types-coroutine]]
+</div>

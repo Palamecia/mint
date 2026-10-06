@@ -1,0 +1,218 @@
+# array
+
+This type represent an ordered list of values. It can be created by a list of expression between `[` and `]`. An array can contains values of multiple types.
+
+```mn
+let a = [1, 2, 3]
+let b = ['a', ['b', 'c']]
+let c = ['mint', 5, false]
+```
+
+For an extendible version of this type see [[container.list]].
+
+## array.!=
+
+`def !=(self, other)`
+
+Returns `true` if `other` is not equal to the array; otherwise returns `false`. The `!=` operator is used to compare each element of the array.
+
+## array.&
+
+`def &(self, other)`
+
+Returns an array corresponding to the intersection `self` and `other`.
+
+```mn
+[ 1, 1, 3, 5 ] & [ 3, 2, 1 ]               // gives [ 1, 3 ]
+[ 'a', 'b', 'b', 'z' ] & [ 'a', 'b', 'c' ] // gives [ 'a', 'b' ]
+```
+
+## array.*
+
+`def *(self, count)`
+
+Returns a copy of the array repeated `count` times.
+
+## array.+
+
+`def +(self, other)`
+
+Returns an array which is the result of concatenating `self` and `other`.
+
+## array.-
+
+`def -(self, other)`
+
+Returns an array which is the result of removing each element of `other` from `self`.
+
+## array.:=
+
+`def :=(self, other)`
+
+Assigns `other` to the array and returns `self`.
+
+## array.<<
+
+`def <<(self, other)`
+
+Assigns the result of concatenating `self` and `other` to the array and returns `self`.
+
+## array.==
+
+`def ==(self, other)`
+
+Returns `true` if `other` is equal to the array; otherwise returns `false`. The `!=` operator is used to compare each element of the array.
+
+## array.[]
+
+`def [](self, index)`
+
+Returns the elements at the specified `index` in the array. If `index` is negative, the position is relative to the end of the array.
+
+The `index` parameter can either be a [[number|Built-in-types-number]] or an [[iterator|Built-in-types-iterator]]. This operator can then be used with a range to extract a sub-set of elements between two positions.
+
+```mn
+let a = [1, 2, 3, 4, 5]
+a[1..3] // gives [2, 3, 4]
+```
+
+## array.[]=
+
+`def []=(self, index, value)`
+
+Replaces the elements at the specified `index` in the array with the elements of `value`. If `index` is negative, the position is relative to the end of the array.
+
+The `index` parameter can either be a [[number|Built-in-types-number]] or an [[iterator|Built-in-types-iterator]]. This operator can then be used with a range to replace a sub-set of elements between two positions.
+
+```mn
+let a = [1, 2, 3, 4, 5]
+a[0] = 0         // a now gives [0, 2, 3, 4, 5]
+a[1..3] = [2, 4] // a now gives [0, 2, 4, 5]
+```
+
+Returns `value` if `index` is a [[number|Built-in-types-number]]; otherwise returns `self`.
+
+## array.insert
+
+`def insert(self, index, value)`
+
+Inserts `value` at the position specified by `index`. If `index` is negative, the position is relative to the end of the array.
+
+The `index` parameter should be a [[number|Built-in-types-number]].
+
+```mn
+let a = [1, 2, 3, 4, 5]
+a.insert(0, 0)   // a now gives [0, 1, 2, 3, 4, 5]
+```
+
+Returns `self`.
+
+## array.push
+
+`def push(self, item)`
+
+Adds the the `item` element at the end of the array and returns `self`.
+
+## array.remove
+
+`def remove(self, index)`
+
+Remove the elements at the specified `index` in the array. If `index` is negative, the position is relative to the end of the array.
+
+The `index` parameter can either be a [[number|Built-in-types-number]] or an [[iterator|Built-in-types-iterator]]. This method can then be used with a range to remove a sub-set of elements between two positions.
+
+## array.pop
+
+`def pop(self)`
+
+Removes the last element of the array and returns that element.
+
+## array.shift
+
+`def shift(self)`
+
+Removes the first element of the array and returns that element.
+
+## array.clear
+
+`def clear(self)`
+
+Clears the contents of the array.
+
+## array.contains
+
+`def contains(self, other)`
+
+Returns `true` if `self` contains the element `other`; otherwise returns `false`. The `==` operator is used to compare each element of the array.
+
+## array.each
+
+`def each(self, func)`
+
+Apply the `func` [[function|Built-in-types-function]] to each element of the array.
+
+## array.in
+
+`def in(self)`
+
+Return an [[iterator|Built-in-types-iterator]] on each element of the array.
+
+`def in(self, other)`
+
+Returns `true` if `self` contains the element `other`; otherwise returns `false`.
+
+See [array.contains](#arraycontains).
+
+## array.indexOf
+
+`def indexOf(self, other)`
+
+Returns the index corresponding to the element `other` if contained in `self`; otherwise returns `none`. Searching forward from index position `0`.
+
+See [array.contains](#arraycontains).
+
+`def indexOf(self, other, from)`
+
+Returns the index corresponding to the element `other` if contained in `self`; otherwise returns `none`. Searching forward from index position `from`.
+
+See [array.contains](#arraycontains).
+
+## array.isEmpty
+
+`def isEmpty(self)`
+
+Returns `true` if the array has no elements; otherwise returns `false`.
+
+## array.join
+
+`def join(self, sep)`
+
+Returns a [[string|Built-in-types-string]] corresponding to the concatenation of each elements of the array separated with `sep`.
+
+## array.lastIndexOf
+
+`def lastIndexOf(self, other)`
+
+Returns the index corresponding to the element `other` if contained in `self`; otherwise returns `none`. Searching backward from the end of the string.
+
+See [array.contains](#arraycontains).
+
+`def lastIndexOf(self, other, from)`
+
+Returns the index corresponding to the element `other` if contained in `self`; otherwise returns `none`. Searching backward from index position `from`.
+
+See [array.contains](#arraycontains).
+
+## array.size
+
+`def size(self)`
+
+Returns the number of elements in the array.
+
+---
+
+<div align="right">
+[[« regex|Built-in-types-regex]]
+&nbsp;
+[[hash »|Built-in-types-hash]]
+</div>

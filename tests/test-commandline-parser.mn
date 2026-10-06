@@ -1,0 +1,109 @@
+load test.case
+load system.file
+load system.directory
+load system.filesystem
+load system.os
+load mint.lang
+load mint.commandline-parser
+
+@class CommandLineParserTest : Test.Case {
+
+	- const def getTempBasePath(const self) {
+		return System.FS.getStandardPath(System.StandardPath.Temporary, 'mint-cli-test')
+	}
+
+	- const def createTempApp(const self, appName) {
+		let tmpBase = self.getTempBasePath()
+		let appDirPath = tmpBase + '/' + appName
+		let mainFilePath = appDirPath + '/main.mn'
+
+		System.Directory(appDirPath).mkpath()
+		let f = System.open(mainFilePath, 'w')
+		f.close()
+
+		return (tmpBase, appDirPath, mainFilePath)
+	}
+
+	- const def cleanupTempApp(const self, tmpBase, appName, mainFilePath) {
+		System.File(mainFilePath).remove()
+		System.Directory(tmpBase).rmpath(appName)
+	}
+
+	const def testDirectoryApplicationName(self) {
+		let (tmpBase, appDirPath, mainFilePath) = self.createTempApp('my-app')
+
+		let parserDir = CommandLineParser()
+		parserDir.parse([appDirPath])
+		self.expectEqual(parserDir.getApplicationName(), 'my-app')
+
+		let parserDirSlash = CommandLineParser()
+		parserDirSlash.parse([appDirPath + '/'])
+		self.expectEqual(parserDirSlash.getApplicationName(), 'my-app')
+
+		self.cleanupTempApp(tmpBase, 'my-app', mainFilePath)
+	}
+
+	const def testMainEntryPointApplicationName(self) {
+		let (tmpBase, appDirPath, mainFilePath) = self.createTempApp('my-app')
+
+		let parserMain = CommandLineParser()
+		parserMain.parse([mainFilePath])
+		self.expectEqual(parserMain.getApplicationName(), 'my-app')
+
+		self.cleanupTempApp(tmpBase, 'my-app', mainFilePath)
+	}
+
+	const def testStandaloneScriptApplicationName(self) {
+		let tmpBase = self.getTempBasePath()
+		let scriptPath = tmpBase + '/deploy.mn'
+
+		System.Directory(tmpBase).mkpath()
+		let f = System.open(scriptPath, 'w')
+		f.close()
+
+		let parserStandalone = CommandLineParser()
+		parserStandalone.parse([scriptPath])
+		self.expectEqual(parserStandalone.getApplicationName(), 'deploy')
+
+		System.File(scriptPath).remove()
+		System.Directory(tmpBase).rmdir()
+	}
+
+	const def testScriptSearchPathManipulation(self) {
+		let (tmpBase, appDirPath, mainFilePath) = self.createTempApp('my-app')
+
+		addScriptSearchPath(tmpBase)
+		self.expectEqual(getScriptSearchPaths().contains(tmpBase), true)
+
+		let parser = CommandLineParser()
+		parser.parse(['my-app'])
+		self.expectEqual(parser.getApplicationName(), 'my-app')
+
+		removeScriptSearchPath(tmpBase)
+		self.expectEqual(getScriptSearchPaths().contains(tmpBase), false)
+
+		self.cleanupTempApp(tmpBase, 'my-app', mainFilePath)
+	}
+
+	const def testMintScriptPathReload(self) {
+		let (tmpBase, appDirPath, mainFilePath) = self.createTempApp('my-app')
+
+		let oldScriptPath = System.OS.getEnvironment('MINT_SCRIPT_PATH')
+		let otherDir = tmpBase + '/other-dir'
+		System.OS.setEnvironment('MINT_SCRIPT_PATH', otherDir + System.FileSystem.PathSeparator + tmpBase)
+		reloadScriptSearchPaths()
+
+		let parserEnv = CommandLineParser()
+		parserEnv.parse(['my-app'])
+		self.expectEqual(parserEnv.getApplicationName(), 'my-app')
+
+		if defined oldScriptPath {
+			System.OS.setEnvironment('MINT_SCRIPT_PATH', oldScriptPath)
+		} else {
+			System.OS.unsetEnvironment('MINT_SCRIPT_PATH')
+		}
+		reloadScriptSearchPaths()
+
+		self.cleanupTempApp(tmpBase, 'my-app', mainFilePath)
+	}
+}

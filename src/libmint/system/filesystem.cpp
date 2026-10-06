@@ -37,6 +37,7 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <system_error>
 
 #ifdef MINT_OS_WINDOWS
@@ -77,12 +78,28 @@ static constexpr const char path_separator = ':';
 #endif
 
 static constexpr const char* library_path_var = "MINT_LIBRARY_PATH";
+static constexpr const char* scripts_path_var = "MINT_SCRIPT_PATH";
+
+static constexpr auto library_dir = std::string_view("mint");
+static constexpr auto scripts_dir = std::string_view("mint-scripts");
 
 using namespace mint;
 
 extern "C" void find_mint(void) {}
 
 namespace {
+
+std::filesystem::path installed_library_path() {
+#ifdef MINT_OS_WINDOWS
+	std::array<wchar_t, FileSystem::path_length> dli_fname {};
+	GetModuleFileNameW(nullptr, dli_fname.data(), static_cast<DWORD>(dli_fname.size()));
+	return std::filesystem::path(dli_fname.data()).parent_path().parent_path() / "lib";
+#else
+	Dl_info dl_info;
+	dladdr(reinterpret_cast<void*>(find_mint), &dl_info);
+	return std::filesystem::path(dl_info.dli_fname).parent_path();
+#endif
+}
 
 std::filesystem::path format_module_path(const std::string& mint_path) {
 	std::string path = mint_path;
@@ -115,19 +132,9 @@ std::string wchar_to_multi_byte(const std::wstring& str) {
 
 FileSystem::FileSystem() {
 
-#ifdef MINT_OS_WINDOWS
-	std::array<wchar_t, path_length> dli_fname {};
-	GetModuleFileNameW(nullptr, dli_fname.data(), static_cast<DWORD>(dli_fname.size()));
-	const auto library_path = std::filesystem::path(dli_fname.data()).parent_path().parent_path() / "lib";
-	_library_path.emplace_back(library_path / "mint");
-	_scripts_path = library_path / "mint-scripts";
-#else
-	Dl_info dl_info;
-	dladdr(reinterpret_cast<void*>(find_mint), &dl_info);
-	const auto library_path = std::filesystem::path(dl_info.dli_fname).parent_path();
-	_library_path.emplace_back(library_path / "mint");
-	_scripts_path = library_path / "mint-scripts";
-#endif
+	const auto library_path = installed_library_path();
+	_library_path.emplace_back(library_path / library_dir);
+	_scripts_path.emplace_back(library_path / scripts_dir);
 
 	if (const char* var = std::getenv(library_path_var)) {
 
@@ -136,6 +143,16 @@ FileSystem::FileSystem() {
 
 		while (getline(stream, path, path_separator)) {
 			_library_path.emplace_back(path);
+		}
+	}
+
+	if (const char* var = std::getenv(scripts_path_var)) {
+
+		auto path = std::string();
+		auto stream = std::istringstream(var);
+
+		while (getline(stream, path, path_separator)) {
+			_scripts_path.emplace_back(path);
 		}
 	}
 }
@@ -150,13 +167,8 @@ std::filesystem::path FileSystem::get_main_module_path() const {
 }
 
 void FileSystem::set_main_module_path(const std::filesystem::path& path) {
-
 	_main_module_path = std::filesystem::weakly_canonical(path);
-
-	std::string load_path = _main_module_path.generic_string();
-	if (auto pos = load_path.rfind('/'); pos != std::string::npos) {
-		add_to_path(std::filesystem::absolute(load_path.erase(pos)));
-	}
+	add_library_path(std::filesystem::absolute(_main_module_path.parent_path()));
 }
 
 std::filesystem::path FileSystem::get_module_path(const std::string& module) const {
@@ -197,15 +209,89 @@ std::filesystem::path FileSystem::get_plugin_path(const std::string& plugin) con
 }
 
 std::filesystem::path FileSystem::get_script_path(const std::filesystem::path& script) const {
-	return std::filesystem::weakly_canonical(_scripts_path / script / script).replace_extension(".mn");
+
+	if (script.is_absolute()) {
+		return script / "main.mn";
+	}
+
+	if (script.has_parent_path()) {
+		return std::filesystem::absolute(script).lexically_normal() / "main.mn";
+	}
+
+	for (const std::filesystem::path& path : _scripts_path) {
+		if (const std::filesystem::path full_path = std::filesystem::absolute(path / script / "main.mn");
+		    std::filesystem::exists(full_path) && check_file_access(full_path, readable_flag)) {
+			return full_path;
+		}
+	}
+
+	return {};
 }
 
 const std::list<std::filesystem::path>& FileSystem::library_path() const {
 	return _library_path;
 }
 
-void FileSystem::add_to_path(const std::filesystem::path& path) {
+void FileSystem::add_library_path(const std::filesystem::path& path) {
 	_library_path.push_back(path);
+}
+
+void mint::FileSystem::remove_library_path(const std::filesystem::path& path) {
+	_library_path.remove(path);
+}
+
+void mint::FileSystem::reload_library_path() {
+
+	_library_path.clear();
+
+	const auto library_path = installed_library_path();
+
+	_library_path.emplace_back(library_path / library_dir);
+
+	if (const char* var = std::getenv(library_path_var)) {
+
+		auto path = std::string();
+		auto stream = std::istringstream(var);
+
+		while (getline(stream, path, path_separator)) {
+			_library_path.emplace_back(path);
+		}
+	}
+}
+
+const std::list<std::filesystem::path>& mint::FileSystem::script_path() const {
+	return _scripts_path;
+}
+
+void mint::FileSystem::add_script_path(const std::filesystem::path& path) {
+	_scripts_path.push_back(path);
+}
+
+void mint::FileSystem::remove_script_path(const std::filesystem::path& path) {
+	_scripts_path.remove(path);
+}
+
+void mint::FileSystem::reload_script_path() {
+
+	_scripts_path.clear();
+
+	const auto library_path = installed_library_path();
+
+	_scripts_path.emplace_back(library_path / scripts_dir);
+
+	if (const char* var = std::getenv(scripts_path_var)) {
+
+		auto path = std::string();
+		auto stream = std::istringstream(var);
+
+		while (getline(stream, path, path_separator)) {
+			_scripts_path.emplace_back(path);
+		}
+	}
+}
+
+char mint::FileSystem::native_path_separator() {
+	return path_separator;
 }
 
 std::string FileSystem::to_module_path(const std::filesystem::path& root_path, const std::filesystem::path& file_path) {

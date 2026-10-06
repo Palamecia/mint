@@ -1,0 +1,33 @@
+# library
+
+This type gives access to a binary shared library to call C++ functions defined with the `MINT_FUNCTION` macro. It can be created with the `lib` keyword. The shared library path is passed as a [[string|Built-in-types-string]] parameter of the keyword. See [library.new](#librarynew) for more informations on how to initialize the library.
+
+## library.call
+
+`def call(self, func, ...)`
+
+Call the function defined with the `MINT_FUNCTION` macro of the library whose names match the `func` [[string|Built-in-types-string]]. The additional parameters of this method are passed to the C++ function. The result of the C++ function is then returned.
+
+The function must exist in the library.
+
+## library.new
+
+`def new(self, path)`
+
+This method is called by the `lib` keyword. The `path` parameter is the path to the shared library to use. It use the `'.'` character as directory separator and has not file extension.
+
+This path must be relative to:
+
+* A path provided by the `MINT_LIBRARY_PATH` environment variable
+* The path to the [[main module|Work-with-modules]]'s directory
+* The mint libraries installation directory
+
+If the specified library can not be found, `none` is returned.
+
+---
+
+<div align="right">
+[[« coroutine|Built-in-types-coroutine]]
+&nbsp;
+[[libobject »|Built-in-types-libobject]]
+</div>

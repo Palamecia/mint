@@ -1,0 +1,27 @@
+# libobject
+
+This type store a C++ object pointer. It can not be created directly and is mean to be used by the [[library|Built-in-types-library]] type.
+
+No operator is applicable to this type.
+
+## libobject.delete
+
+`delete = none`
+
+This member is an optional callback to use when the object is deleted. It allow to free the memory used by the pointer.
+
+```mn
+let testLib = lib('test_lib')
+obj = testLib.call('create_object', 1)
+obj.delete = def [testLib] (self) {
+   testLib.call('free_object', self)
+}
+```
+
+---
+
+<div align="right">
+[[« library|Built-in-types-library]]
+&nbsp;
+[[User defined types »|User-defined-types]]
+</div>

@@ -89,8 +89,18 @@ public:
 	[[nodiscard]] std::filesystem::path get_module_path(const std::string& module) const;
 	[[nodiscard]] std::filesystem::path get_plugin_path(const std::string& plugin) const;
 	[[nodiscard]] std::filesystem::path get_script_path(const std::filesystem::path& script) const;
+
 	[[nodiscard]] const std::list<std::filesystem::path>& library_path() const;
-	void add_to_path(const std::filesystem::path& path);
+	void add_library_path(const std::filesystem::path& path);
+	void remove_library_path(const std::filesystem::path& path);
+	void reload_library_path();
+
+	[[nodiscard]] const std::list<std::filesystem::path>& script_path() const;
+	void add_script_path(const std::filesystem::path& path);
+	void remove_script_path(const std::filesystem::path& path);
+	void reload_script_path();
+
+	static char native_path_separator();
 
 	static std::string to_module_path(const std::filesystem::path& root_path, const std::filesystem::path& file_path);
 	static std::filesystem::path to_system_path(const std::filesystem::path& root_path, const std::string& module_path);
@@ -128,7 +138,7 @@ protected:
 private:
 	std::list<std::filesystem::path> _library_path;
 	std::filesystem::path _main_module_path;
-	std::filesystem::path _scripts_path;
+	std::list<std::filesystem::path> _scripts_path;
 };
 
 MINT_EXPORT FILE* open_file(const std::filesystem::path& path, const char* mode);

@@ -21,7 +21,7 @@
  * IN THE SOFTWARE.
  */
 
-#include "mint/program/class_register.h"
+#include "mint/memory/object.h"
 #include "mint/program/symbol.h"
 #include "mint/debug/line_info.h"
 #include "mint/memory/builtin/array.h"
@@ -67,12 +67,27 @@ void find_module_recursive_helper(mint::Program& program, mint::Array& result, c
 	}
 }
 
-mint::Reference mint_lang_modules_roots(mint::Cursor& cursor) {
+mint::Reference mint_lang_get_module_search_paths(mint::Cursor& cursor) {
 	return mint::create_array(cursor.program(),
 	    {std::from_range, std::views::transform(mint::FileSystem::instance().library_path(),
 	                          [&program = cursor.program()](const std::filesystem::path& path) {
 		                          return mint::create_string(program, path.generic_string());
 	                          })});
+}
+
+mint::Reference mint_lang_add_module_search_path(mint::Cursor& /*cursor*/, const mint::Reference& path) {
+	mint::FileSystem::instance().add_library_path(mint::to_string(path));
+	return {};
+}
+
+mint::Reference mint_lang_remove_module_search_path(mint::Cursor& /*cursor*/, const mint::Reference& path) {
+	mint::FileSystem::instance().remove_library_path(mint::to_string(path));
+	return {};
+}
+
+mint::Reference mint_lang_reload_module_search_paths(mint::Cursor& /*cursor*/) {
+	mint::FileSystem::instance().reload_library_path();
+	return {};
 }
 
 mint::Reference mint_lang_modules_list(mint::Cursor& cursor, const mint::Reference& module_path) {
@@ -131,15 +146,55 @@ mint::Reference mint_lang_to_file_path(mint::Cursor& cursor, const mint::Referen
 	return {};
 }
 
+mint::Reference mint_lang_get_script_search_paths(mint::Cursor& cursor) {
+	return mint::create_array(cursor.program(),
+	    {std::from_range, std::views::transform(mint::FileSystem::instance().script_path(),
+	                          [&program = cursor.program()](const std::filesystem::path& path) {
+		                          return mint::create_string(program, path.generic_string());
+	                          })});
+}
+
+mint::Reference mint_lang_add_script_search_path(mint::Cursor& /*cursor*/, const mint::Reference& path) {
+	mint::FileSystem::instance().add_script_path(mint::to_string(path));
+	return {};
+}
+
+mint::Reference mint_lang_remove_script_search_path(mint::Cursor& /*cursor*/, const mint::Reference& path) {
+	mint::FileSystem::instance().remove_script_path(mint::to_string(path));
+	return {};
+}
+
+mint::Reference mint_lang_reload_script_search_paths(mint::Cursor& /*cursor*/) {
+	mint::FileSystem::instance().reload_script_path();
+	return {};
+}
+
+mint::Reference mint_lang_to_script_path(mint::Cursor& cursor, const mint::Reference& path) {
+
+	try {
+		const std::filesystem::path file_path = to_string(path);
+		const std::filesystem::path script_path = std::filesystem::absolute(
+		    mint::is_module_file(file_path) ? file_path : mint::FileSystem::instance().get_script_path(file_path));
+		if (std::filesystem::exists(script_path)) {
+			return mint::create_string(cursor.program(), script_path.generic_string());
+		}
+	}
+	catch (const std::filesystem::filesystem_error&) {
+		return {};
+	}
+
+	return {};
+}
+
 mint::Reference mint_lang_get_object_locals(mint::Cursor& cursor, const mint::Reference& object) {
 
 	mint::Reference result = mint::create_hash(cursor.program());
 
 	if (mint::is_instance_of(object, mint::Data::Format::object)) {
 		for (const auto& [symbol, member] : object.data<mint::Object>().metadata.members()) {
-			if (!(member.get().value.flags() & mint::Reference::visibility_mask)) {
+			if (!(member.value.flags() & mint::Reference::visibility_mask)) {
 				hash_insert(result.data<mint::Hash>(), mint::create_string(cursor.program(), symbol.str()),
-				    member.get().value);
+				    member.value);
 			}
 		}
 	}
@@ -154,9 +209,9 @@ mint::Reference mint_lang_get_object_globals(mint::Cursor& cursor, const mint::R
 	switch (object.data().format()) {
 	case mint::Data::Format::object:
 		for (const auto& [symbol, member] : object.data<mint::Object>().metadata.globals()) {
-			if (!(member.get().value.flags() & mint::Reference::visibility_mask)) {
+			if (!(member.value.flags() & mint::Reference::visibility_mask)) {
 				hash_insert(result.data<mint::Hash>(), mint::create_string(cursor.program(), symbol.str()),
-				    member.get().value);
+				    member.value);
 			}
 		}
 		break;
@@ -190,16 +245,16 @@ mint::Reference mint_lang_get_object_types(mint::Cursor& cursor, const mint::Ref
 	switch (object.data().format()) {
 	case mint::Data::Format::object:
 		for (const auto& [symbol, type] : object.data<mint::Object>().metadata.classes()) {
-			if (!(type.get().value.flags() & mint::Reference::visibility_mask)) {
+			if (!(type.value.flags() & mint::Reference::visibility_mask)) {
 				hash_insert(result.data<mint::Hash>(), mint::create_string(cursor.program(), symbol.str()),
-				    mint::create_alias(type.get().value.data<mint::Object>().metadata));
+				    mint::create_alias(type.value.data<mint::Object>().metadata));
 			}
 		}
 		break;
 	case mint::Data::Format::package:
 		for (const auto& [symbol, type] : object.data<mint::Package>().data.classes()) {
 			hash_insert(result.data<mint::Hash>(), mint::create_string(cursor.program(), symbol.str()),
-			    mint::create_alias(type));
+			    mint::create_alias(type.data<mint::Object>().metadata));
 		}
 		break;
 	default:
@@ -215,7 +270,7 @@ mint::Reference mint_lang_get_types(mint::Cursor& cursor) {
 
 	for (const auto& [symbol, type] : cursor.program().global_data().classes()) {
 		hash_insert(result.data<mint::Hash>(), mint::create_string(cursor.program(), symbol.str()),
-		    mint::create_alias(type));
+		    mint::create_alias(type.data<mint::Object>().metadata));
 	}
 
 	return result;
@@ -252,7 +307,7 @@ mint::Reference mint_at_error(mint::FunctionHelper& helper, const mint::Referenc
 		void operator()(const std::string& message) {
 			mint::Reference stacktrace = mint::create_array(_scheduler.get().program());
 			if (const mint::Process* process = mint::Scheduler::current_process()) {
-				if (auto* stack_frame_class = _scheduler.get().program().global_data().find_class("StackFrame")) {
+				if (const auto* stack_frame_class = _scheduler.get().program().global_data().find_class("StackFrame")) {
 					for (const auto& frame : process->cursor().dump()) {
 						mint::array_append(stacktrace.data<mint::Array>(),
 						    mint::array_item(_scheduler.get().invoke(*stack_frame_class,
@@ -340,11 +395,19 @@ mint::Reference mint_lang_eval(mint::FunctionHelper& helper, const mint::Referen
 
 }
 
-MINT_EXPORT_FUNCTION(mint_lang_modules_roots, 0);
+MINT_EXPORT_FUNCTION(mint_lang_get_module_search_paths, 0);
+MINT_EXPORT_FUNCTION(mint_lang_add_module_search_path, 1);
+MINT_EXPORT_FUNCTION(mint_lang_remove_module_search_path, 1);
+MINT_EXPORT_FUNCTION(mint_lang_reload_module_search_paths, 0);
 MINT_EXPORT_FUNCTION(mint_lang_modules_list, 1);
 MINT_EXPORT_FUNCTION(mint_lang_main_module_path, 0);
 MINT_EXPORT_FUNCTION(mint_lang_to_module_path, 1);
 MINT_EXPORT_FUNCTION(mint_lang_to_file_path, 1)
+MINT_EXPORT_FUNCTION(mint_lang_get_script_search_paths, 0)
+MINT_EXPORT_FUNCTION(mint_lang_add_script_search_path, 1)
+MINT_EXPORT_FUNCTION(mint_lang_remove_script_search_path, 1)
+MINT_EXPORT_FUNCTION(mint_lang_reload_script_search_paths, 0)
+MINT_EXPORT_FUNCTION(mint_lang_to_script_path, 1)
 
 MINT_RAW_FUNCTION(mint_lang_load_module, 1, cursor) {
 	auto& stack = cursor.stack();

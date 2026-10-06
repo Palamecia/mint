@@ -1,0 +1,84 @@
+# Modifiers
+
+A declaration can be preceded by modifiers. They give the visibility of a member of a class, the scope of a variable or of a function, and the way a member can be redefined by a derived class.
+
+## Order of the modifiers
+
+The modifiers and the keyword of a declaration are written in the following order. Every element is optional.
+
+```
+[+|-|#|~] [@] [final|override] [const] [var|def|class|enum]
+```
+
+| Element | Modifiers | Meaning | Described in |
+|---------|-----------|---------|--------------|
+| Visibility | `+` `-` `#` `~` | Who can access a member of a class | [[Members visibility|User-defined-types#members-visibility]] |
+| Scope | `@` | The declaration is global | [[Access modifiers|Modifiers#access-modifiers]] |
+| Redefinition | `final` `override` | Whether a member can be redefined, or must redefine a member of a base class. On a class, `final` forbids inheriting it | [[Inheritance|User-defined-types#inheritance]], [[Final classes|User-defined-types#final-classes]] |
+| Constness | `const` | The reference and the value cannot be changed | [[Access modifiers|Modifiers#access-modifiers]] |
+| Declaration | `var` `def` `class` `enum` | What is declared | |
+
+Some examples taken from the standard library:
+
+```mn
+- @const g_lib: library = lib('libmint-network')    // a private, global constant
+- final const def attach(self, d_ptr) {}            // a private method that cannot be redefined
+override const def getSocketOption(self, option) {} // a method that redefines an inherited method
+@final class Date {}                                // a global class that cannot be inherited
+```
+
+A [[type annotation|Type-annotations]] can follow the name of any declaration that uses `let`, `var`, `const`, `%` or `$`.
+
+## Access modifiers
+
+By default, both the reference and value of a variable can be modified. To change this behavior, variables can be declared with access modifiers. Access modifiers can only be added to a variable that is not already defined (`defined` returns false). To add an access modifier to a new variable, a prefix can be added before the variable name in the variable initialization.
+
+The following access modifiers can be added to any variable:
+
+* `$` (**constant reference**): the reference of the variable cannot be modified. The operator `=` is no longer applicable to the variable.
+* `%` (**constant value**): the value of the variable cannot be modified. The operator `:=` is no longer applicable to the variable.
+* `@` (**global reference**): the variable is global. It can be accessed from anywhere in the script.
+
+The keyword `const` can also be used as an alias for `$%`.
+
+```mn
+$foo = 5
+foo = 10  // error: invalid modification of constant reference
+foo := 20 // ok
+
+%bar = 5
+bar = 10  // ok
+bar := 20 // error: invalid modification of constant value
+```
+
+When a variable with the **constant value** modifier is assigned to another variable, the value referenced by the source variable is copied to the target variable unless the target variable also has the **constant value** modifier. This prevents the modification of the constant value.
+
+```mn
+foo = %bar = 5
+foo is bar // gives false
+foo := 10  // foo now gives 10, bar gives 5
+```
+
+Creating a variable with an access modifier ensures that the symbol references a local variable in this [[context|Function-definition#context]]. The `var` keyword can be used like an access modifier to create a local standard variable. A local variable cannot be declared twice.
+
+```mn
+@myVar = null   // myVar is now a global variable
+var myVar = 0   // myVar is now a local variable
+const myVar = 5 // error: myVar is already defined
+```
+
+## Visibility of the members
+
+The visibility modifiers `+` (public, the default), `#` (protected), `-` (private) and `~` (package) can be added before any member of a class. They are described with the members of a class in [[Members visibility|User-defined-types#members-visibility]].
+
+## Redefinition of the members
+
+The `final` modifier forbids the redefinition of a member by a derived class, and the `override` modifier requires the member to redefine one of the base classes. Both are described in [[Inheritance|User-defined-types#inheritance]]. Applied to a class, `final` forbids inheriting it: see [[Final classes|User-defined-types#final-classes]].
+
+---
+
+<div align="right">
+[[« Variables|Variables]]
+&nbsp;
+[[Arithmetic operations »|Arithmetic-operations]]
+</div>

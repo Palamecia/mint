@@ -32,10 +32,13 @@
 #ifdef MINT_OS_WINDOWS
 #include <array>
 #include <Windows.h>
+#include <corecrt_wstdlib.h>
+#include <errhandlingapi.h>
+#include <minwindef.h>
 #include <processenv.h>
 #include <stringapiset.h>
+#include <winerror.h>
 #include <winnls.h>
-#include <minwindef.h>
 #else
 #undef linux
 #endif
@@ -104,8 +107,13 @@ mint::Reference mint_os_get_environment(mint::Cursor& cursor, const mint::Refere
 #ifdef MINT_OS_WINDOWS
 	auto buffer = std::array<wchar_t, 32767>();
 	const auto name_str = utf8_to_windows(to_string(name));
-	if (GetEnvironmentVariableW(name_str.data(), buffer.data(), static_cast<DWORD>(buffer.size()))) {
+	if (GetEnvironmentVariableW(name_str.c_str(), buffer.data(), static_cast<DWORD>(buffer.size()))) {
 		return mint::create_string(cursor.program(), windows_to_utf8(buffer.data()));
+	}
+	if (GetLastError() == ERROR_ENVVAR_NOT_FOUND) {
+		if (const wchar_t* value = _wgetenv(name_str.c_str())) {
+			return mint::create_string(cursor.program(), windows_to_utf8(value));
+		}
 	}
 #else
 	const auto name_str = to_string(name);
@@ -124,6 +132,9 @@ mint::Reference mint_os_set_environment(mint::Cursor& /*cursor*/, const mint::Re
 	if (!SetEnvironmentVariableW(name_str.c_str(), value_str.c_str())) {
 		return mint::create_number(mint::errno_from_error_code(mint::last_error_code()));
 	}
+	if (const auto error = _wputenv_s(name_str.c_str(), value_str.c_str())) {
+		return mint::create_number(error);
+	}
 #else
 	const auto name_str = to_string(name);
 	const auto value_str = to_string(value);
@@ -139,6 +150,9 @@ mint::Reference mint_os_unset_environment(mint::Cursor& /*cursor*/, const mint::
 	const auto name_str = utf8_to_windows(to_string(name));
 	if (!SetEnvironmentVariableW(name_str.c_str(), nullptr)) {
 		return mint::create_number(mint::errno_from_error_code(mint::last_error_code()));
+	}
+	if (const auto error = _wputenv_s(name_str.c_str(), L"")) {
+		return mint::create_number(error);
 	}
 #else
 	const auto name_str = to_string(name);

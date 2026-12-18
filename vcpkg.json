@@ -2,8 +2,10 @@
   "name": "mint",
   "dependencies": [
     "gtest",
+    "icu",
     "libiconv",
+    "lunasvg",
     "ms-gsl",
-    "icu"
+    "stb"
   ]
 }

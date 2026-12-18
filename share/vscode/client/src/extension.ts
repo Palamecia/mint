@@ -12,7 +12,84 @@ import {
 	State
 } from 'vscode-languageclient/node';
 
-let client: LanguageClient;
+let client: LanguageClient | undefined;
+
+type ServerTraceLevel = 'off' | 'messages' | 'verbose';
+
+const traceLevels: Record<ServerTraceLevel, Trace> = {
+	off: Trace.Off,
+	messages: Trace.Messages,
+	verbose: Trace.Verbose
+};
+
+function getServerTrace(): Trace {
+	const traceLevel = vscode.workspace.getConfiguration('mint').get<ServerTraceLevel>('trace.server', 'off');
+	return traceLevels[traceLevel];
+}
+
+function createLanguageClient(): LanguageClient {
+	const settings = vscode.workspace.getConfiguration('mint');
+	const serverCommand = settings.get<string>('server.path', 'mint');
+
+	// The server is a Mint script launched by the Mint interpreter.
+	const serverOptions: ServerOptions = {
+		run: {
+			command: serverCommand,
+			transport: TransportKind.stdio,
+			args: ['minter', '--check-parent-process', '-vv']
+		},
+		debug: {
+			command: serverCommand,
+			transport: TransportKind.stdio,
+			args: ['minter', '--check-parent-process', '-vv']
+		}
+	};
+
+	const clientOptions: LanguageClientOptions = {
+		documentSelector: [{ scheme: 'file', language: 'mint' }],
+		synchronize: {
+			fileEvents: vscode.workspace.createFileSystemWatcher('**/.clientrc')
+		}
+	};
+
+	const languageClient = new LanguageClient(
+		'MinterLanguageServer',
+		'Minter',
+		serverOptions,
+		clientOptions
+	);
+
+	languageClient.setTrace(getServerTrace());
+	languageClient.onDidChangeState((state) => {
+		console.log(`Minter client state changed: ${state.newState}`);
+		if (state.newState === State.Running) {
+			console.log('Minter language server is ready');
+		}
+	});
+
+	languageClient.onNotification('window/logMessage', (params) => {
+		console.log('Server log:', params.message);
+	});
+
+	languageClient.onNotification('window/showMessage', (params) => {
+		console.log('Server message:', params.message);
+	});
+
+	return languageClient;
+}
+
+async function startLanguageClient(): Promise<void> {
+	const languageClient = createLanguageClient();
+	client = languageClient;
+
+	try {
+		await languageClient.start();
+	} catch (error) {
+		console.error('Failed to start Minter client:', error);
+		const message = error instanceof Error ? error.message : String(error);
+		vscode.window.showErrorMessage(`Failed to start Minter client: ${message}`);
+	}
+}
 
 class MintConfigurationProvider implements vscode.DebugConfigurationProvider {
 
@@ -116,69 +193,27 @@ export function activate(context: vscode.ExtensionContext) {
 	const tracker = new MdbgAdapterTrackerFactory();
 	context.subscriptions.push(vscode.debug.registerDebugAdapterTrackerFactory('mint', tracker));
 
-	// The server is implemented in mint
-	const serverDir = path.normalize(platform() === 'win32' ? 'C:/mint/bin' : '/bin');
-	const serverInterpreter = path.join(serverDir, platform() === 'win32' ? 'mint.exe' : 'mint');
+	void startLanguageClient();
 
-	// If the extension is launched in debug mode then the debug server options are used
-	// Otherwise the run options are used
-	const serverOptions: ServerOptions = {
-		run: {
-			command: serverInterpreter,
-			transport: TransportKind.stdio,
-			args: ['minter', '--check-parent-process', '-vv'],
-			options: { cwd: serverDir }
-		},
-		debug: {
-			command: serverInterpreter,
-			transport: TransportKind.stdio,
-			args: ['minter', '--check-parent-process', '-vv'],
-			options: { cwd: serverDir }
+	let restartQueue = Promise.resolve();
+	context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
+		if (event.affectsConfiguration('mint.server.path')) {
+			restartQueue = restartQueue.then(async () => {
+				const previousClient = client;
+				if (previousClient) {
+					client = undefined;
+					await previousClient.stop();
+				}
+				await startLanguageClient();
+			}).catch(error => {
+				console.error('Failed to restart Minter client:', error);
+				const message = error instanceof Error ? error.message : String(error);
+				vscode.window.showErrorMessage(`Failed to restart Minter client: ${message}`);
+			});
+		} else if (event.affectsConfiguration('mint.trace.server')) {
+			client?.setTrace(getServerTrace());
 		}
-	};
-
-	// Options to control the language client
-	const clientOptions: LanguageClientOptions = {
-		// Register the server for mint documents
-		documentSelector: [{ scheme: 'file', language: 'mint' }],
-		synchronize: {
-			// Notify the server about file changes to '.clientrc files contained in the workspace
-			fileEvents: vscode.workspace.createFileSystemWatcher('**/.clientrc')
-		}
-	};
-
-	// Create the language client and start the client.
-	client = new LanguageClient(
-		'MinterLanguageServer',
-		'Minter',
-		serverOptions,
-		clientOptions
-	);
-
-	// Add error handling and logging
-	client.onDidChangeState((state) => {
-		console.log(`Minter client state changed: ${state.newState}`);
-		if (state.newState === State.Running) {
-			console.log('Minter language server is ready');
-		}
-	});
-
-	client.onNotification('window/logMessage', (params) => {
-		console.log('Server log:', params.message);
-	});
-
-	client.onNotification('window/showMessage', (params) => {
-		console.log('Server message:', params.message);
-	});
-
-	// Set trace
-	client.setTrace(Trace.Verbose);
-
-	// Start the client. This will also launch the server
-	client.start().catch((error) => {
-		console.error('Failed to start Minter client:', error);
-		vscode.window.showErrorMessage(`Failed to start Minter client: ${error.message}`);
-	});
+	}));
 }
 
 export function deactivate(): Thenable<void> | undefined {

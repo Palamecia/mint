@@ -1,0 +1,240 @@
+#!/bin/mint
+
+/** Formats Mint source files. The optional JSON style file accepts `indent`,
+ * `spaceAroundOperators`, `spaceAfterComma`, `spaceInsideParentheses`,
+ * `spaceInsideBrackets`, `spaceInsideBraces`, `spaceBeforeBrace`,
+ * `maxEmptyLines` and `insertFinalNewline`. */
+
+load mint.commandline-parser
+load mint.lexical-handler
+load mint.lang
+load mint.string
+load serializer.json-stream
+load serializer.string-stream
+load serializer.text-stream
+load system.file
+
+class MintifyStyle {
+    indent: string = '\t'
+    spaceAroundOperators: boolean = true
+    spaceAfterComma: boolean = true
+    spaceInsideParentheses: boolean = false
+    spaceInsideBrackets: boolean = false
+    spaceInsideBraces: boolean = true
+    spaceBeforeBrace: boolean = true
+    maxEmptyLines: number = 1
+    insertFinalNewline: boolean = true
+
+    const def new(self) {
+    }
+
+    const def apply(self, options) {
+        self.indent = string(options.get('indent', options.get('indentation', self.indent)))
+        self.spaceAroundOperators = boolean(options.get('spaceAroundOperators', self.spaceAroundOperators))
+        self.spaceAfterComma = boolean(options.get('spaceAfterComma', self.spaceAfterComma))
+        self.spaceInsideParentheses = boolean(options.get('spaceInsideParentheses', self.spaceInsideParentheses))
+        self.spaceInsideBrackets = boolean(options.get('spaceInsideBrackets', self.spaceInsideBrackets))
+        self.spaceInsideBraces = boolean(options.get('spaceInsideBraces', self.spaceInsideBraces))
+        self.spaceBeforeBrace = boolean(options.get('spaceBeforeBrace', self.spaceBeforeBrace))
+        self.maxEmptyLines = number(options.get('maxEmptyLines', options.get('maximumEmptyLines', self.maxEmptyLines)))
+        self.insertFinalNewline = boolean(options.get('insertFinalNewline', self.insertFinalNewline))
+    }
+}
+
+class Formatter : LexicalHandler {
+    const def new(self, style = none) {
+        LexicalHandler.new(self as LexicalHandler)
+        self.style = style
+    }
+
+    const def format(self, source) {
+        self.result = ''
+        self.previous = none
+        self.previousType = none
+        self.indentation = 0
+        self.atLineStart = true
+        self.emptyLines = 0
+        self.pendingIndent = false
+        self.parse(Serializer.StringStream(source))
+        if self.style['insertFinalNewline'] and not self.result.endsWith('\n') {
+            self.result << '\n'
+        }
+        return self.result
+    }
+
+    override const def onWhiteSpace(self, token, offset) {
+        return true
+    }
+
+    override const def onToken(self, % type, token, offset) {
+        switch type {
+        case is LexicalHandler.Token.FileEnd:
+            return true
+        case is LexicalHandler.Token.LineEnd:
+        case is LexicalHandler.Token.NoLineEnd:
+            self.newLine(type is LexicalHandler.Token.NoLineEnd)
+            return true
+        case is LexicalHandler.Token.CloseBrace:
+            self.pendingIndent = false
+            if self.atLineStart and self.indentation > 0 {
+                --self.indentation
+            }
+            break
+        default: break
+        }
+        self.writeBefore(type)
+        self.write(token)
+        self.previous = token
+        self.previousType = type
+        if type is LexicalHandler.Token.OpenBrace {
+            self.pendingIndent = true
+        }
+        return true
+    }
+
+    override const def onNewLine(self, lineNumber, offset) {
+        if self.pendingIndent {
+            self.indentation++
+            self.pendingIndent = false
+        }
+        return true
+    }
+
+    - const def writeBefore(self, % type) {
+        if self.atLineStart {
+            let indentation = self.indentation
+            if type is LexicalHandler.Token.Case or type is LexicalHandler.Token.Default {
+                indentation = max(0, indentation - 1 + self.style['caseIndentation'])
+            }
+            self.result << self.style['indent'] * indentation
+            self.atLineStart = false
+        }
+        if not defined self.previous or self.previousType is LexicalHandler.Token.LineEnd {
+            return none
+        }
+        if type in [LexicalHandler.Token.Comma, LexicalHandler.Token.CloseParenthesis, LexicalHandler.Token.CloseBracket, LexicalHandler.Token.Dot, LexicalHandler.Token.QuestionDot, LexicalHandler.Token.Colon] {
+            return none
+        }
+        if self.previousType is LexicalHandler.Token.OpenParenthesis {
+            if self.style['spaceInsideParentheses'] { self.result << ' ' }
+            return none
+        }
+        if self.previousType is LexicalHandler.Token.OpenBracket {
+            if self.style['spaceInsideBrackets'] { self.result << ' ' }
+            return none
+        }
+        if self.previousType is LexicalHandler.Token.OpenBrace {
+            if self.style['spaceInsideBraces'] { self.result << ' ' }
+            return none
+        }
+        if self.previousType is LexicalHandler.Token.Comma {
+            if self.style['spaceAfterComma'] { self.result << ' ' }
+            return none
+        }
+        if type is LexicalHandler.Token.OpenBrace {
+            if self.style['spaceBeforeBrace'] { self.result << ' ' }
+            return none
+        }
+        if self.isOperator(type) or self.isOperator(self.previousType) {
+            if self.style['spaceAroundOperators'] { self.result << ' ' }
+            return none
+        }
+        if self.needsSpace(type) and self.needsSpace(self.previousType) {
+            self.result << ' '
+        }
+    }
+
+    - const def write(self, text) {
+        self.result << text
+        self.atLineStart = false
+        self.emptyLines = 0
+    }
+
+    - const def newLine(self, escaped) {
+        if escaped {
+            self.result << ' \\\n'
+        } elif not self.atLineStart {
+            self.result << '\n'
+            self.emptyLines = 0
+        } elif self.emptyLines < self.style['maxEmptyLines'] {
+            self.result << '\n'
+            self.emptyLines++
+        }
+        self.atLineStart = true
+        self.previousType = LexicalHandler.Token.LineEnd
+        self.previous = none
+    }
+
+    - const def needsSpace(self, % type) {
+        return type in [LexicalHandler.Token.As, LexicalHandler.Token.Assert, LexicalHandler.Token.Async, LexicalHandler.Token.Await, LexicalHandler.Token.Break, LexicalHandler.Token.Case, LexicalHandler.Token.Catch, LexicalHandler.Token.Class, LexicalHandler.Token.Const, LexicalHandler.Token.Continue, LexicalHandler.Token.Def, LexicalHandler.Token.Default, LexicalHandler.Token.Elif, LexicalHandler.Token.Else, LexicalHandler.Token.Enum, LexicalHandler.Token.Exit, LexicalHandler.Token.Final, LexicalHandler.Token.For, LexicalHandler.Token.If, LexicalHandler.Token.In, LexicalHandler.Token.Let, LexicalHandler.Token.Lib, LexicalHandler.Token.Load, LexicalHandler.Token.Override, LexicalHandler.Token.Package, LexicalHandler.Token.Print, LexicalHandler.Token.Raise, LexicalHandler.Token.Return, LexicalHandler.Token.Switch, LexicalHandler.Token.Try, LexicalHandler.Token.While, LexicalHandler.Token.Yield, LexicalHandler.Token.Var, LexicalHandler.Token.Symbol, LexicalHandler.Token.ModulePath, LexicalHandler.Token.String, LexicalHandler.Token.Number, LexicalHandler.Token.Constant, LexicalHandler.Token.Comment]
+    }
+
+    - const def isOperator(self, % type) {
+        return type in [LexicalHandler.Token.As, LexicalHandler.Token.DblPipe, LexicalHandler.Token.DblAmp, LexicalHandler.Token.Pipe, LexicalHandler.Token.Caret, LexicalHandler.Token.Amp, LexicalHandler.Token.Equal, LexicalHandler.Token.Question, LexicalHandler.Token.ColonEqual, LexicalHandler.Token.CloseBracketEqual, LexicalHandler.Token.PlusEqual, LexicalHandler.Token.MinusEqual, LexicalHandler.Token.AsteriskEqual, LexicalHandler.Token.SlashEqual, LexicalHandler.Token.PercentEqual, LexicalHandler.Token.DblLeftAngledEqual, LexicalHandler.Token.DblRightAngledEqual, LexicalHandler.Token.AmpEqual, LexicalHandler.Token.PipeEqual, LexicalHandler.Token.CaretEqual, LexicalHandler.Token.EqualColon, LexicalHandler.Token.EqualRightAngled, LexicalHandler.Token.DblEqual, LexicalHandler.Token.TplEqual, LexicalHandler.Token.ExclamationEqual, LexicalHandler.Token.ExclamationDblEqual, LexicalHandler.Token.Is, LexicalHandler.Token.EqualTilde, LexicalHandler.Token.ExclamationTilde, LexicalHandler.Token.LeftAngled, LexicalHandler.Token.RightAngled, LexicalHandler.Token.LeftAngledEqual, LexicalHandler.Token.RightAngledEqual, LexicalHandler.Token.DblLeftAngled, LexicalHandler.Token.DblRightAngled, LexicalHandler.Token.Plus, LexicalHandler.Token.Minus, LexicalHandler.Token.Asterisk, LexicalHandler.Token.Slash, LexicalHandler.Token.Percent, LexicalHandler.Token.Exclamation, LexicalHandler.Token.Typeof, LexicalHandler.Token.Membersof, LexicalHandler.Token.Defined]
+    }
+
+    - style = none
+    - result = ''
+    - previous = none
+    - previousType = none
+    - indentation = 0
+    - atLineStart = true
+    - emptyLines = 0
+    - pendingIndent = false
+}
+
+class Config {
+    styleFile: string = ''
+    update: boolean = false
+    file: string = ''
+}
+
+def readStyle(path) {
+    var style = {
+        'indent': '\t', 'spaceAroundOperators': true, 'spaceAfterComma': true,
+        'spaceInsideParentheses': false, 'spaceInsideBrackets': false,
+        'spaceInsideBraces': true, 'spaceBeforeBrace': true,
+        'maxEmptyLines': 1, 'caseIndentation': 0, 'insertFinalNewline': true
+    }
+    if not path.isEmpty() {
+        let stream = System.open(path, 'r')
+        if not stream {
+            raise Exception.RuntimeError("Unable to open style file '%s'" % path)
+        }
+        for let (key, value) in Serializer.JsonStream(Serializer.TextStream(stream)).read() {
+            style[key] = value
+        }
+    }
+    return style
+}
+
+def [...] parseArguments(args: iterator) -> Config {
+    var config: Config = Config()
+    var parser: CommandLineParser = CommandLineParser()
+    parser.setDescription('Format a Mint script.')
+    parser.addArgument(['s', 'style'], { 'description': 'Read formatting rules from this JSON file.', 'target': config.styleFile, 'parameter': ['path'] })
+    parser.addArgument(['i', 'in-place'], { 'description': 'Update the source file instead of writing to standard output.', 'target': config.update })
+    parser.addPositionalArgument('file', { 'description': 'Mint source file to format.', 'target': config.file, 'action': CommandLineParser.Action.Store })
+    parser.parse(args)
+    return config
+}
+
+def [...] main(args: iterator) -> none {
+    let config = parseArguments(args)
+    let stream = System.open(config.file, 'r')
+    if not stream {
+        raise Exception.RuntimeError("Unable to open source file '%s'" % config.file)
+    }
+    let input = Serializer.TextStream(stream).read()
+    let formatter = Formatter(readStyle(config.styleFile))
+    let formatted = formatter.format(input)
+    if config.update {
+        Serializer.TextStream(System.open(config.file, 'w')).write(formatted)
+    } else {
+        print(System.stdout, formatted)
+    }
+}
+
+if isMain() {
+    main(va_args)
+}

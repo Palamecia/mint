@@ -64,7 +64,7 @@ package Exception {
 @class TypeError : Exception.Exception {
 	/**
 	 * Creates a new type error. The `message` parameter provides a description  of the type error. The `object`
-     * parameter is the object whose type caused the error.
+	 * parameter is the object whose type caused the error.
 	 */
 	const def new(self, message, object) {
 		self.message = message
@@ -105,7 +105,7 @@ package Exception {
 @class ValueError : Exception.Exception {
 	/**
 	 * Creates a new value error. The `message` parameter provides a description of the value error. The `object`
-     * parameter is the value that caused the error.
+	 * parameter is the value that caused the error.
 	 */
 	const def new(self, message, object) {
 		self.message = message
@@ -146,7 +146,7 @@ package Exception {
 @class InvalidOperation : Exception.Exception {
 	/**
 	 * Creates a new context. The `message` parameter provides a description of  the attempted operation. The `object`
-     * parameter is the object that raised the error.
+	 * parameter is the object that raised the error.
 	 */
 	const def new(self, message, object) {
 		self.message = message

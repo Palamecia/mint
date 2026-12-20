@@ -31,7 +31,7 @@ my-app/
     └── tools.mn    # loaded with `load my-app.tools`
 ```
 
-Mint distinguishes a name from a path in the same way a shell does. A path (`./my-app`, `../my-app` or an absolute path) designates a script file or a directory that is run as described above. A name alone (`mint my-app`) is searched among the installed applications, in the `lib/mint-scripts` directory of the installation.
+Mint distinguishes a name from a path in the same way a shell does. A path (`./my-app`, `../my-app` or an absolute path) designates a script file or a directory that is run as described above. A name alone (`mint my-app`) is searched among the installed applications, in the `lib/mint-scripts` directory of the installation. You can also use the `MINT_SCRIPT_PATH` environment variable to specify additional search paths.
 
 ```shell
 mint ./my-app   # the file or the directory my-app of the current directory

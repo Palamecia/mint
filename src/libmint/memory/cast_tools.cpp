@@ -43,11 +43,9 @@
 #include "mint/scheduler/scheduler.h"
 
 #include <algorithm>
-#include <cctype>
 #include <climits>
 #include <cstddef>
 #include <cstdint>
-#include <exception>
 #include <format>
 #include <iterator>
 #include <optional>
@@ -71,6 +69,133 @@ std::string number_to_char(std::intmax_t number) {
 		number = number / (1u << CHAR_BIT);
 	}
 	return result;
+}
+
+std::optional<NumberBase> radix_prefix(std::string_view str) {
+
+	if (!str.starts_with('0') || str.length() <= 1) {
+		return std::nullopt;
+	}
+
+	switch (str.at(1)) {
+	case 'b':
+	case 'B':
+		return binary_base;
+	case 'o':
+	case 'O':
+		return octal_base;
+	case 'x':
+	case 'X':
+		return hexadecimal_base;
+	default:
+		return std::nullopt;
+	}
+}
+
+template<typename Number>
+Number parse_radix_digits(std::string_view str, NumberBase base, const char* error_name) {
+	auto result = Number {};
+	for (const unsigned char ch : str) {
+		unsigned digit = 0;
+		if ('0' <= ch && ch <= '9') {
+			digit = ch - '0';
+		}
+		else if (base == hexadecimal_base && 'a' <= ch && ch <= 'f') {
+			digit = ch - 'a' + decimal_base;
+		}
+		else if (base == hexadecimal_base && 'A' <= ch && ch <= 'F') {
+			digit = ch - 'A' + decimal_base;
+		}
+		else {
+			throw std::invalid_argument(error_name);
+		}
+
+		if (digit >= base) {
+			throw std::invalid_argument(error_name);
+		}
+		result = (result * static_cast<Number>(base)) + static_cast<Number>(digit);
+	}
+	return result;
+}
+
+template<typename Number>
+std::optional<Number> parse_prefixed_number(std::string_view str, const char* error_name) {
+	const auto base = radix_prefix(str);
+	if (!base) {
+		return std::nullopt;
+	}
+	return parse_radix_digits<Number>(str.substr(2), *base, error_name);
+}
+
+struct UnsignedNumberParts {
+	double int_part = 0.;
+	double frac_part = 0.;
+	std::intmax_t frac_exp = 0;
+	std::intmax_t exp_part = 0;
+	std::intmax_t exp_sign = 0;
+	bool decimals = false;
+	bool exponent = false;
+	bool sign_expected = false;
+};
+
+void consume_unsigned_number_character(UnsignedNumberParts& parts, char ch, const char* error_name) {
+	switch (ch) {
+	case '.':
+		if (parts.decimals || parts.exponent) {
+			throw std::invalid_argument(error_name);
+		}
+		parts.decimals = true;
+		break;
+	case 'e':
+	case 'E':
+		if (parts.exponent) {
+			throw std::invalid_argument(error_name);
+		}
+		parts.sign_expected = true;
+		parts.exponent = true;
+		break;
+	case '+':
+	case '-':
+		if (!parts.sign_expected) {
+			throw std::invalid_argument(error_name);
+		}
+		parts.sign_expected = false;
+		parts.exp_sign = ch == '+' ? +1 : -1;
+		break;
+	default:
+		if (ch < '0' || ch > '9') {
+			throw std::invalid_argument(error_name);
+		}
+		if (parts.exponent) {
+			parts.exp_part = (parts.exp_part * decimal_base) + (ch - '0');
+			parts.sign_expected = false;
+		}
+		else if (parts.decimals) {
+			parts.frac_part = (parts.frac_part * static_cast<double>(decimal_base)) + (ch - '0');
+			--parts.frac_exp;
+		}
+		else {
+			parts.int_part = (parts.int_part * static_cast<double>(decimal_base)) + (ch - '0');
+		}
+		break;
+	}
+}
+
+double parse_unsigned_decimal_number(std::string_view str, const char* error_name) {
+
+	auto parts = UnsignedNumberParts {};
+	for (const char ch : str) {
+		consume_unsigned_number_character(parts, ch, error_name);
+	}
+
+	if (parts.exponent) {
+		return ((parts.frac_part * pow(static_cast<std::intmax_t>(decimal_base), parts.frac_exp)) + parts.int_part)
+		       * pow(decimal_base, copysign(parts.exp_part, parts.exp_sign));
+	}
+	if (parts.decimals) {
+		return (parts.frac_part * pow(static_cast<std::intmax_t>(decimal_base), parts.frac_exp)) + parts.int_part;
+	}
+	return parts.int_part;
 }
 
 }
@@ -205,8 +330,9 @@ double mint::to_number(Cursor& cursor, const Reference& ref) {
 			try {
 				return to_signed_number(ref.data<String>().str);
 			}
-			catch (std::exception&) {
-				return 0;
+			catch (const std::invalid_argument& /*error*/) {
+				error("invalid conversion from '{}' to 'number'; '{}' is not a valid number", type_name(ref),
+				    ref.data<String>().str);
 			}
 		case Class::Metatype::iterator:
 		case Class::Metatype::async_iterator:
@@ -250,8 +376,9 @@ double mint::to_number(Cursor& cursor, Reference&& ref) {
 			try {
 				return to_signed_number(ref.data<String>().str);
 			}
-			catch (std::exception&) {
-				return 0;
+			catch (const std::invalid_argument& /*error*/) {
+				error("invalid conversion from '{}' to 'number'; '{}' is not a valid number", type_name(ref),
+				    ref.data<String>().str);
 			}
 		case Class::Metatype::iterator:
 		case Class::Metatype::async_iterator:
@@ -295,8 +422,9 @@ std::intmax_t mint::to_signed_integer(Cursor& cursor, const Reference& ref) {
 			try {
 				return to_signed_integer(ref.data<String>().str);
 			}
-			catch (std::exception&) {
-				return 0;
+			catch (const std::invalid_argument& /*error*/) {
+				error("invalid conversion from '{}' to 'number'; '{}' is not a valid number", type_name(ref),
+				    ref.data<String>().str);
 			}
 		case Class::Metatype::iterator:
 		case Class::Metatype::async_iterator:
@@ -346,8 +474,9 @@ std::intmax_t mint::to_signed_integer(Cursor& cursor, Reference&& ref) {
 				}
 				return to_signed_integer(cursor, create_none());
 			}
-			catch (std::exception&) {
-				return 0;
+			catch (const std::invalid_argument& /*error*/) {
+				error("invalid conversion from '{}' to 'number'; '{}' is not a valid number", type_name(ref),
+				    ref.data<String>().str);
 			}
 		default:
 			if (const auto* method = ref.data<Object>().metadata.find_member(builtin_symbols::to_number)) {
@@ -385,8 +514,9 @@ std::uintmax_t mint::to_unsigned_integer(Cursor& cursor, const Reference& ref) {
 			try {
 				return to_unsigned_integer(ref.data<String>().str);
 			}
-			catch (std::exception&) {
-				return 0;
+			catch (const std::invalid_argument& /*error*/) {
+				error("invalid conversion from '{}' to 'number'; '{}' is not a valid number", type_name(ref),
+				    ref.data<String>().str);
 			}
 		case Class::Metatype::iterator:
 		case Class::Metatype::async_iterator:
@@ -430,8 +560,9 @@ std::uintmax_t mint::to_unsigned_integer(Cursor& cursor, Reference&& ref) {
 			try {
 				return to_unsigned_integer(ref.data<String>().str);
 			}
-			catch (std::exception&) {
-				return 0;
+			catch (const std::invalid_argument& /*error*/) {
+				error("invalid conversion from '{}' to 'number'; '{}' is not a valid number", type_name(ref),
+				    ref.data<String>().str);
 			}
 		case Class::Metatype::iterator:
 		case Class::Metatype::async_iterator:
@@ -688,129 +819,10 @@ Hash::values_type mint::to_hash(const Reference& ref) {
 }
 
 double mint::to_unsigned_number(std::string_view str) {
-
-	double int_part = 0;
-
-	if (str.starts_with('0') && str.length() > 1) {
-		switch (str.at(1)) {
-		case 'b':
-		case 'B':
-			for (const char ch : str.substr(2)) {
-				switch (ch) {
-				case '0':
-					int_part = int_part * static_cast<double>(binary_base);
-					break;
-				case '1':
-					int_part = (int_part * static_cast<double>(binary_base)) + 1;
-					break;
-				default:
-					throw std::invalid_argument(__func__);
-				}
-			}
-			return int_part;
-		case 'o':
-		case 'O':
-			for (const char ch : str.substr(2)) {
-				if ('0' <= ch && ch < '8') {
-					int_part = (int_part * static_cast<double>(octal_base)) + (ch - '0');
-				}
-				else {
-					throw std::invalid_argument(__func__);
-				}
-			}
-			return int_part;
-
-		case 'x':
-		case 'X':
-			for (const char ch : str.substr(2)) {
-				if (ch >= 'A') {
-					if (const int digit = ((ch - 'A') & (~('a' ^ 'A'))) + 10; digit < hexadecimal_base) {
-						int_part = (int_part * static_cast<double>(hexadecimal_base)) + digit;
-					}
-					else {
-						throw std::invalid_argument(__func__);
-					}
-				}
-				else if (isdigit(ch)) {
-					int_part = (int_part * static_cast<double>(hexadecimal_base)) + (ch - '0');
-				}
-				else {
-					throw std::invalid_argument(__func__);
-				}
-			}
-			return int_part;
-
-		default:
-			break;
-		}
+	if (const auto prefixed = parse_prefixed_number<double>(str, __func__)) {
+		return *prefixed;
 	}
-
-	bool decimals = false;
-	bool exponent = false;
-	bool sign_expected = false;
-	double frac_part = 0.;
-	std::intmax_t frac_exp = 0;
-	std::intmax_t exp_part = 0;
-	std::intmax_t exp_sign = 0;
-
-	for (const char ch : str) {
-		switch (ch) {
-		case '.':
-			if (decimals || exponent) {
-				throw std::invalid_argument(__func__);
-			}
-			decimals = true;
-			break;
-		case 'e':
-		case 'E':
-			if (exponent) {
-				throw std::invalid_argument(__func__);
-			}
-			sign_expected = true;
-			exponent = true;
-			break;
-		case '+':
-			if (!sign_expected) {
-				throw std::invalid_argument(__func__);
-			}
-			sign_expected = false;
-			exp_sign = +1;
-			break;
-		case '-':
-			if (!sign_expected) {
-				throw std::invalid_argument(__func__);
-			}
-			sign_expected = false;
-			exp_sign = -1;
-			break;
-		default:
-			if (!isdigit(ch)) {
-				throw std::invalid_argument(__func__);
-			}
-			if (exponent) {
-				exp_part = (exp_part * decimal_base) + (ch - '0');
-				sign_expected = false;
-			}
-			else if (decimals) {
-				frac_part = (frac_part * static_cast<double>(decimal_base)) + (ch - '0');
-				--frac_exp;
-			}
-			else {
-				int_part = (int_part * static_cast<double>(decimal_base)) + (ch - '0');
-			}
-		}
-	}
-
-	if (exponent) {
-		return ((frac_part * pow(static_cast<std::intmax_t>(decimal_base), frac_exp)) + int_part)
-		       * pow(decimal_base, copysign(exp_part, exp_sign));
-	}
-
-	if (decimals) {
-		return (frac_part * pow(static_cast<std::intmax_t>(decimal_base), frac_exp)) + int_part;
-	}
-
-	return int_part;
+	return parse_unsigned_decimal_number(str, __func__);
 }
 
 double mint::to_signed_number(std::string_view str) {
@@ -818,73 +830,10 @@ double mint::to_signed_number(std::string_view str) {
 }
 
 std::uintmax_t mint::to_unsigned_integer(std::string_view str) {
-
-	std::uintmax_t int_part = 0;
-
-	if (str.starts_with('0') && str.length() > 1) {
-		switch (str.at(1)) {
-		case 'b':
-		case 'B':
-			for (const char ch : str.substr(2)) {
-				switch (ch) {
-				case '0':
-					int_part = int_part << 1;
-					break;
-				case '1':
-					int_part = (int_part << 1) + 1;
-					break;
-				default:
-					throw std::invalid_argument(__func__);
-				}
-			}
-			return int_part;
-		case 'o':
-		case 'O':
-			for (const char ch : str.substr(2)) {
-				if ('0' <= ch && ch < '8') {
-					int_part = (int_part * octal_base) + (ch - '0');
-				}
-				else {
-					throw std::invalid_argument(__func__);
-				}
-			}
-			return int_part;
-
-		case 'x':
-		case 'X':
-			for (const char ch : str.substr(2)) {
-				if (ch >= 'A') {
-					const int digit = ((ch - 'A') & (~('a' ^ 'A'))) + 10;
-					if (digit < hexadecimal_base) {
-						int_part = (int_part * hexadecimal_base) + digit;
-					}
-					else {
-						throw std::invalid_argument(__func__);
-					}
-				}
-				else if (isdigit(ch)) {
-					int_part = (int_part * hexadecimal_base) + (ch - '0');
-				}
-				else {
-					throw std::invalid_argument(__func__);
-				}
-			}
-			return int_part;
-		default:
-			break;
-		}
+	if (const auto prefixed = parse_prefixed_number<std::uintmax_t>(str, __func__)) {
+		return *prefixed;
 	}
-
-	for (const char ch : str) {
-		if ('0' <= ch && ch <= '9') {
-			int_part = (int_part * decimal_base) + (ch - '0');
-		}
-		else {
-			throw std::invalid_argument(__func__);
-		}
-	}
-
-	return int_part;
+	return parse_radix_digits<std::uintmax_t>(str, decimal_base, __func__);
 }
 
 std::intmax_t mint::to_signed_integer(std::string_view str) {

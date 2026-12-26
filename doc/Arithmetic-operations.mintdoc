@@ -275,7 +275,7 @@ Meta operators are used to get meta information on values.
 | `defined` | Defined variable - `true` if the variable is fully defined | No |
 | `typeof` | Provide the type of the value | No |
 | `membersof` | Provide the list of members of the value | No |
-| `as` | Assert the [[type|Type-annotations#the-as-operator]] of the value | No |
+| `as` | Assert the [type](Type-annotations#the-as-operator) of the value | No |
 
 The `defined` operator compares the value to `none` to check if the variable is defined. It can also check a full path to a member variable with only one expression.
 

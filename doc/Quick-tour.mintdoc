@@ -37,7 +37,7 @@ See [[Variables]] and [[Modifiers]].
 
 ## Operators and conversions
 
-The usual [[operators|Arithmetic-operations]] are available. When values of different types meet in an operation, the right part is converted to the type of the left part: see [[Type casting|Type-casting]].
+The usual [[operators|Arithmetic-operations]] are available. When values of different types meet in an operation, the right part is converted to the type expected by the operator overload of the left part: see [[Type casting|Type-casting]].
 
 ```mn
 let total = 1 + 2 * 3     // 7

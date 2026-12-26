@@ -171,10 +171,10 @@ switch value {
 ```
 
 > [!TIP]
-> This version of the switch statement is useful when used with the `=>` operation to initialize a variable.
+> This version of the switch statement is useful when used with the `=:` operation to initialize a variable.
 >
 > ```mn
-> let foo => switch value {
+> let foo =: switch value {
 >     case 0 => makeValueFor0()
 >     case 1 => makeValueFor1()
 >     default => makeDefaultValue()

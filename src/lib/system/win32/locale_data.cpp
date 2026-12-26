@@ -44,8 +44,7 @@ std::wstring utf8_to_windows(const std::string& str) {
 	const int length = MultiByteToWideChar(CP_UTF8, 0, str.data(), -1, nullptr, 0);
 	if (auto buffer = std::vector<wchar_t>(static_cast<size_t>(length));
 	    MultiByteToWideChar(CP_UTF8, 0, str.data(), -1, buffer.data(), length)) {
-		buffer.resize(length - 1);
-		return {buffer.data()};
+		return {buffer.data(), static_cast<size_t>(length - 1)};
 	}
 	throw std::system_error(static_cast<int>(GetLastError()), std::system_category());
 }
@@ -54,8 +53,7 @@ std::string windows_to_utf8(const std::wstring& str) {
 	const int length = WideCharToMultiByte(CP_UTF8, 0, str.data(), -1, nullptr, 0, nullptr, nullptr);
 	if (auto buffer = std::vector<char>(static_cast<size_t>(length));
 	    WideCharToMultiByte(CP_UTF8, 0, str.data(), -1, buffer.data(), length, nullptr, nullptr)) {
-		buffer.resize(length - 1);
-		return {buffer.data()};
+		return {buffer.data(), static_cast<size_t>(length - 1)};
 	}
 	throw std::system_error(static_cast<int>(GetLastError()), std::system_category());
 }
@@ -274,6 +272,10 @@ mint_system::LocaleData::LocaleData(std::wstring name) :
 		throw std::system_error(std::make_error_code(std::errc::invalid_argument));
 	}
 }
+
+mint_system::LocaleData::LocaleData(LocaleData&& other) noexcept :
+    _crt_locale(std::exchange(other._crt_locale, nullptr)),
+    _name(std::move(other._name)) {}
 
 mint_system::LocaleData::~LocaleData() {
 	if (_crt_locale) {

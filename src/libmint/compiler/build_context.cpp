@@ -74,6 +74,73 @@ using namespace mint;
 
 namespace {
 
+bool is_enum_underlying_type_supported(const TypeAnnotation& type) {
+	if (const auto* union_type = std::get_if<UnionType>(&type.definition)) {
+		return !union_type->elements.empty()
+		       && std::ranges::all_of(union_type->elements, is_enum_underlying_type_supported);
+	}
+	return type == PrimitiveTypeKind::number || type == PrimitiveTypeKind::boolean || type == PrimitiveTypeKind::none
+	       || type == BuiltinTypeKind::string;
+}
+
+bool enum_underlying_type_contains(const TypeAnnotation& type, PrimitiveTypeKind kind) {
+	if (const auto* union_type = std::get_if<UnionType>(&type.definition)) {
+		return std::ranges::any_of(union_type->elements, [kind](const TypeAnnotation& element) {
+			return enum_underlying_type_contains(element, kind);
+		});
+	}
+	return type == kind;
+}
+
+bool enum_underlying_type_contains(const TypeAnnotation& type, BuiltinTypeKind kind) {
+	if (const auto* union_type = std::get_if<UnionType>(&type.definition)) {
+		return std::ranges::any_of(union_type->elements, [kind](const TypeAnnotation& element) {
+			return enum_underlying_type_contains(element, kind);
+		});
+	}
+	return type == kind;
+}
+
+bool enum_value_matches_underlying_type(const TypeAnnotation& type, const Data& value) {
+	switch (value.format()) {
+	case Data::Format::none:
+		return enum_underlying_type_contains(type, PrimitiveTypeKind::none);
+	case Data::Format::number:
+		return enum_underlying_type_contains(type, PrimitiveTypeKind::number);
+	case Data::Format::boolean:
+		return enum_underlying_type_contains(type, PrimitiveTypeKind::boolean);
+	case Data::Format::object:
+		return static_cast<const Object&>(value).metadata.metatype() == Class::Metatype::string
+		       && enum_underlying_type_contains(type, BuiltinTypeKind::string);
+	default:
+		return false;
+	}
+}
+
+bool enum_underlying_type_accepts(const TypeAnnotation& underlying_type, const TypeAnnotation& value_type) {
+	if (const auto* value_union = std::get_if<UnionType>(&value_type.definition)) {
+		return std::ranges::all_of(value_union->elements, [&](const TypeAnnotation& value) {
+			return enum_underlying_type_accepts(underlying_type, value);
+		});
+	}
+	if (const auto* underlying_union = std::get_if<UnionType>(&underlying_type.definition)) {
+		return std::ranges::any_of(underlying_union->elements, [&](const TypeAnnotation& underlying) {
+			return enum_underlying_type_accepts(underlying, value_type);
+		});
+	}
+	if (const auto* underlying_primitive = std::get_if<PrimitiveType>(&underlying_type.definition)) {
+		if (const auto* value_primitive = std::get_if<PrimitiveType>(&value_type.definition)) {
+			return underlying_primitive->kind == value_primitive->kind;
+		}
+	}
+	if (const auto* underlying_builtin = std::get_if<BuiltinType>(&underlying_type.definition)) {
+		if (const auto* value_builtin = std::get_if<BuiltinType>(&value_type.definition)) {
+			return underlying_builtin->kind == value_builtin->kind;
+		}
+	}
+	return false;
+}
+
 Class::Operator to_operator(UnaryOperation op) {
 	switch (op) {
 	case UnaryOperation::inc_operator:
@@ -863,9 +930,50 @@ void BuildContext::create_attribute(const std::string& name, TypeAnnotation type
 	}
 }
 
-void BuildContext::start_enum_description(const std::string& name, Reference::Flags flags) {
+void BuildContext::start_enum_description(const std::string& name, Reference::Flags flags,
+    TypeAnnotation underlying_type) {
+	if (!underlying_type.is_undefined() && !is_enum_underlying_type_supported(underlying_type)) {
+		parse_error("enum underlying type must contain only 'number', 'string', 'boolean', or 'none'");
+	}
 	start_class_description(name, flags);
+	current_context().classes.back().description.get().set_enum(std::move(underlying_type));
 	_next_enum_value = 0;
+}
+
+void BuildContext::create_enum_attribute(const std::string& name) {
+
+	const auto& description = current_context().classes.back().description.get();
+	const auto& underlying_type = description.enum_underlying_type();
+	constexpr auto flags = Reference::const_address | Reference::global;
+
+	if (underlying_type.is_undefined()) {
+		create_attribute(name, TypeAnnotation(description.get_path()), flags, _compiler.get().make_data<None>());
+	}
+	else if (enum_underlying_type_contains(underlying_type, PrimitiveTypeKind::number)) {
+		create_attribute(name, underlying_type, flags | Reference::const_value,
+		    _compiler.get().make_data<Number>(static_cast<double>(next_enum_value())));
+	}
+	else {
+		parse_error(std::format("enum member '{}' requires an explicit value for underlying type '{}'", name,
+		    underlying_type.to_string()));
+	}
+}
+
+void BuildContext::create_enum_attribute(const std::string& name, Data* value) {
+
+	const auto& description = current_context().classes.back().description.get();
+	const auto& underlying_type = description.enum_underlying_type();
+	constexpr auto flags = Reference::const_address | Reference::const_value | Reference::global;
+
+	if (underlying_type.is_undefined()) {
+		parse_error("enum members without an underlying type cannot have explicit values");
+	}
+	if (!enum_value_matches_underlying_type(underlying_type, *value)) {
+		parse_error(
+		    std::format("enum member '{}' value must match underlying type '{}'", name, underlying_type.to_string()));
+	}
+
+	create_attribute(name, underlying_type, flags, value);
 }
 
 void BuildContext::set_current_enum_value(int value) {
@@ -2813,6 +2921,14 @@ bool mint::BuildContext::match_type(const TypeAnnotation& target, const TypeAnno
 		                      return can_cast(builtin.kind, source);
 	                      },
 	                      [&](const UserType& user_type) -> bool {
+		                      const auto target_definition = locate_data(lookup_context, user_type.path);
+		                      if (const auto* target_description = std::get_if<ClassDefinition>(&target_definition);
+		                          target_description && target_description->get().is_enum()
+		                          && !target_description->get().enum_underlying_type().is_undefined()
+		                          && enum_underlying_type_accepts(target_description->get().enum_underlying_type(),
+		                              source)) {
+			                      return true;
+		                      }
 		                      if (const auto* source_user_type = std::get_if<UserType>(&source.definition)) {
 			                      if (const auto source_definition = locate_data(lookup_context, source_user_type->path);
 			                          const auto* source_description = std::get_if<ClassDefinition>(

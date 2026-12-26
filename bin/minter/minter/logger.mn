@@ -29,7 +29,7 @@
 load mint.type
 
 @class Logger {
-    enum Level {
+    enum Level : number {
         Off = 0
         Fatal = 100
         Error = 200
@@ -41,7 +41,7 @@ load mint.type
     }
 
     class Formatter {
-        const def formatMessage(const self, const level, const message: string) {
+        const def formatMessage(const self, const level: Logger.Level, const message: string) {
             return "%s %s - %s - %s - %s\n" % (self.formatDate(System.Date.current()),
                 System.TimeZone.current().getName(),
                 self.formatLevel(level),
@@ -53,7 +53,7 @@ load mint.type
             return date.toString('%d/%m/%Y %H:%M:%S.%%03d') % date.getMilliseconds()
         }
 
-        const def formatLevel(const self, const level) -> string {
+        const def formatLevel(const self, const level: Logger.Level) -> string {
             switch level {
             case is Logger.Level.Fatal:
                 return 'FATAL'
@@ -77,7 +77,7 @@ load mint.type
             self.stream = stream
         }
 
-        const def write(const self, const level, const message: string) {
+        const def write(const self, const level: Logger.Level, const message: string) {
             self.stream.write(self.formatter.formatMessage(level, message))
             if defined self.stream.flush {
                 self.stream.flush()
@@ -97,11 +97,11 @@ load mint.type
 	 */
 	- const clone
 
-    const def setLevel(self, level) {
+    const def setLevel(self, level: Logger.Level) {
         self.level = level
     }
 
-    const def addHandler(self, handler) {
+    const def addHandler(self, handler: Logger.Handler) {
         if Logger.Handler.isBaseOrSame(handler) {
             self.handlers << handler
         } else {
@@ -113,7 +113,7 @@ load mint.type
      * Logs a `message` at the given `level`. Extra arguments are used to format
      * the message string.
      */
-    const def log(const self, const level, const message: string, ...) {
+    const def log(const self, const level: Logger.Level, const message: string, ...) {
         if self.level >= level {
             const logMessage = message % va_args
             for var handler in self.handlers {

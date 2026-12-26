@@ -3,6 +3,25 @@ load test.error-catcher
 load mint.type
 
 @class TypeTest : Test.Case {
+    const def testMemberFlagEnum(self) {
+        self.expectEqual(MemberInfo.Flag.None, 0)
+        self.expectEqual(MemberInfo.Flag.ConstValue, 1)
+        self.expectEqual(MemberInfo.Flag.ConstAddress, 2)
+    }
+
+    const def testIsEnum(self) {
+        enum LocalEnum {
+            Value
+        }
+        class LocalClass {}
+
+        self.expectEqual(LocalEnum.isEnum(), true)
+        self.expectEqual(LocalEnum.Value.isEnum(), true)
+        self.expectEqual(LocalClass.isEnum(), false)
+        self.expectEqual(LocalClass().isEnum(), false)
+        self.expectEqual(number.isEnum(), false)
+    }
+
     const def testDeclarePrivate(self) {
         const __my_type__ = type('__my_type__', {
             private('member'): none

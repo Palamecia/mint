@@ -36,7 +36,7 @@ package Network {
 	 * This enum describes the options of a TCP socket. The effective value of the option code can depend on the current
 	 * system.
 	 */
-	@enum TcpSocketOption {
+	@enum TcpSocketOption : number? {
 		/// TCP maximum segment size (number).
 		MAXSEG
 		/// Disable Nagle algorithm (boolean).

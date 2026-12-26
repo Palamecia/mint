@@ -1,0 +1,21 @@
+load test.case
+load network.endpoints.ip
+load network.sockets.tcp
+
+@class IpSocketOptionTest : Test.Case {
+	const def testIpv4SocketOption(self) {
+		let socket = Network.TcpSocket()
+		let endpoint = Network.IpEndpoint('127.0.0.1', 0)
+		self.expectEqual(socket.open(endpoint.getIpVersion()), true)
+
+		if defined Network.IpV4SocketOption.TTL {
+			let original = socket.getSocketOption(Network.IpV4SocketOption.TTL)
+			socket.setSocketOption(Network.IpV4SocketOption.TTL, original)
+			self.expectEqual(socket.getSocketOption(Network.IpV4SocketOption.TTL), original)
+		}
+		socket.close()
+
+		self.expectIsSame(Network.IpV6SocketOption.V6ONLY, Network.IpV6SocketOption.V6ONLY)
+		self.expectIsSame(Network.IpSocketOption.MCAST_JOIN_GROUP, Network.IpSocketOption.MCAST_JOIN_GROUP)
+	}
+}

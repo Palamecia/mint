@@ -35,7 +35,7 @@ package System {
 	 * This enum provides the day of week values as returned by {System.TimeZone.weekDayFromSeconds}
 	 * or {System.TimeZone.weekDayFromMilliseconds}.
 	 */
-	@enum WeekDay {
+	@enum WeekDay : number {
 		/// Weekday number for "Sunday".
 		Sunday
 		/// Weekday number for "Monday".
@@ -55,7 +55,7 @@ package System {
 	/**
 	 * This enum provides the month values as returned by {System.Date.getMonth}.
 	 */
-	@enum Month {
+	@enum Month : number {
 		/// Month number for "January".
 		January = 1
 		/// Month number for "February".
@@ -174,48 +174,48 @@ package System {
 	/**
 	 * Returns the localized name of the `day`, in the format specified by `type`.
 	 * 
-	 * The value of `day` can be a value from the {System.WeekDay} enum.
+	 * The value of `day` must be a value from the {System.WeekDay} enum.
 	 * 
 	 * Raises {Exception.SystemError} on error.
 	 */
-	const def dayName(const self, day, type = System.DateFormat.Long) {
+	const def dayName(const self, day, type: System.DateFormat = System.DateFormat.Long) -> string {
 		switch type {
-		case System.DateFormat.Short:
+		case is System.DateFormat.Short:
 			let (errno, value) = System.Locale.g_lib.call('mint_locale_abbreviated_day_name', self.d_ptr, day)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
-			return value
-		case System.DateFormat.Long:
+			return value as 'string'
+		case is System.DateFormat.Long:
 			let (errno, value) = System.Locale.g_lib.call('mint_locale_day_name', self.d_ptr, day)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
-			return value
+			return value as 'string'
 		}
 	}
 
 	/**
 	 * Returns the localized name of `month`, in the format specified by `type`.
 	 * 
-	 * The value of `month` can be a value from the {System.Month} enum.
+	 * The value of `month` must be a value from the {System.Month} enum.
 	 * 
 	 * Raises {Exception.SystemError} on error.
 	 */
-	const def monthName(const self, month, type = System.DateFormat.Long) {
+	const def monthName(const self, month, type: System.DateFormat = System.DateFormat.Long) -> string {
 		switch type {
-		case System.DateFormat.Short:
+		case is System.DateFormat.Short:
 			let (errno, value) = System.Locale.g_lib.call('mint_locale_abbreviated_month_name', self.d_ptr, month)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
-			return value
-		case System.DateFormat.Long:
+			return value as 'string'
+		case is System.DateFormat.Long:
 			let (errno, value) = System.Locale.g_lib.call('mint_locale_month_name', self.d_ptr, month)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
-			return value
+			return value as 'string'
 		}
 	}
 
@@ -225,12 +225,12 @@ package System {
 	 * 
 	 * Raises {Exception.SystemError} on error.
 	 */
-	const def amName(const self) {
+	const def amName(const self) -> string {
 		let (errno, value) = System.Locale.g_lib.call('mint_locale_am_name', self.d_ptr)
 		if errno {
 			raise Exception.SystemError(errno, self)
 		}
-		return value
+		return value as 'string'
 	}
 
 	/**
@@ -239,42 +239,42 @@ package System {
 	 * 
 	 * Raises {Exception.SystemError} on error.
 	 */
-	const def pmName(const self) {
+	const def pmName(const self) -> string {
 		let (errno, value) = System.Locale.g_lib.call('mint_locale_pm_name', self.d_ptr)
 		if errno {
 			raise Exception.SystemError(errno, self)
 		}
-		return value
+		return value as 'string'
 	}
 
 	/**
 	 * Returns the localized format string for {System.Date.toString}, in the
 	 * format specified by `type`.
 	 * 
-	 * The value of `type` can be a value from the {System.DateType} enum.
+	 * The value of `type` must be a value from the {System.DateType} enum.
 	 * 
 	 * Raises {Exception.SystemError} on error.
 	 */
-	const def dateFormat(const self, type = System.DateType.DateAndTime) {
+	const def dateFormat(const self, type: System.DateType = System.DateType.DateAndTime) -> string {
 		switch type {
-		case System.DateType.Date:
+		case is System.DateType.DateOnly:
 			let (errno, value) = System.Locale.g_lib.call('mint_locale_date_format', self.d_ptr)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
-			return value
-		case System.DateType.Time:
+			return value as 'string'
+		case is System.DateType.TimeOnly:
 			let (errno, value) = System.Locale.g_lib.call('mint_locale_time_format', self.d_ptr)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
-			return value
-		case System.DateType.DateAndTime:
+			return value as 'string'
+		case is System.DateType.DateAndTime:
 			let (errno, value) = System.Locale.g_lib.call('mint_locale_date_time_format', self.d_ptr)
 			if errno {
 				raise Exception.SystemError(errno, self)
 			}
-			return value
+			return value as 'string'
 		}
 	}
 
@@ -283,12 +283,12 @@ package System {
 	 * 
 	 * Raises {Exception.SystemError} on error.
 	 */
-	const def decimalPoint(const self) {
+	const def decimalPoint(const self) -> string {
 		let (errno, value) = System.Locale.g_lib.call('mint_locale_decimal_point', self.d_ptr)
 		if errno {
 			raise Exception.SystemError(errno, self)
 		}
-		return value
+		return value as 'string'
 	}
 
 	/**
@@ -296,12 +296,12 @@ package System {
 	 * 
 	 * Raises {Exception.SystemError} on error.
 	 */
-	const def thousandsSeparator(const self) {
+	const def thousandsSeparator(const self) -> string {
 		let (errno, value) = System.Locale.g_lib.call('mint_locale_thousands_separator', self.d_ptr)
 		if errno {
 			raise Exception.SystemError(errno, self)
 		}
-		return value
+		return value as 'string'
 	}
 
 	// TODO other locale informations
@@ -312,7 +312,7 @@ package System {
 	 * 
 	 * Raises {Exception.SystemError} on error.
 	 */
-	const def ==(const self, const other) {
+	const def ==(const self, const other) -> boolean {
 		return self.name == other.toLocale().name
 	}
 
@@ -322,7 +322,7 @@ package System {
 	 * 
 	 * Raises {Exception.SystemError} on error.
 	 */
-	const def !=(const self, const other) {
+	const def !=(const self, const other) -> boolean {
 		return self.name != other.toLocale().name
 	}
 

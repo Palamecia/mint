@@ -30,7 +30,7 @@ package Network {
 	/**
 	 * This enum describe the events that can be watched on a specific channel.
 	 */
-	@enum PollEvent {
+	@enum PollEvent : number {
 		/// This event is set when the endpoint has some waiting data to read.
 		Read   = 0x0001
 		/// This event is set when the data can be sent to the endpoint.

@@ -9,6 +9,12 @@ load serializer.xml-dom-stream
 		self.expectEqual(typeof s.read(), 'none')
 	}
 
+	const def testDomExceptionCode(self) {
+		let error = Serializer.XmlDomException(Serializer.XmlDomException.Code.NOT_FOUND_ERR)
+		self.expectEqual(error.getCode(), Serializer.XmlDomException.Code.NOT_FOUND_ERR)
+		self.expectEqual(error.getName(), 'NotFoundError')
+	}
+
 	const def testStructure(self) {
 		var doc = Serializer.XmlDomStream('<a x="1"><b>t</b><!--c--></a>').read()
 		var a = doc.getDocumentElement()

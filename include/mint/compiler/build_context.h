@@ -166,7 +166,9 @@ public:
 
 	void create_attribute(const std::string& name, TypeAnnotation type, Reference::Flags flags, Data* value);
 
-	void start_enum_description(const std::string& name, Reference::Flags flags);
+	void start_enum_description(const std::string& name, Reference::Flags flags, TypeAnnotation underlying_type = {});
+	void create_enum_attribute(const std::string& name);
+	void create_enum_attribute(const std::string& name, Data* value);
 	void set_current_enum_value(int value);
 	int next_enum_value();
 

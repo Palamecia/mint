@@ -602,7 +602,7 @@ package Network {
 				self.configuration = Network.Http.ServerConfiguration()
 				self.configuration.resolver = Network.Http.StaticResolver(System.Directory.current())
 				self.channel = Network.EventChannel(socket, Network.ServerSerializer)
-				self.channel.onState = def [self] (_, channel, %state) {
+				self.channel.onState = def [self] (_, channel, state) {
 					self.onState(self, state)
 				}
 				self.channel.onMessage = def [self, RequestHandler] (_, channel) {
@@ -872,7 +872,7 @@ package Network {
 			 * > Calling {Network.Socket.setState} in this method can result in an
 			 * > infinite loop.
 			 */
-			var def onState(self, server, %state) {}
+			var def onState(self, server, state) {}
 			
 			/**
 			 * This method can be rebound to handle connection success events. The
@@ -907,7 +907,7 @@ package Network {
 			 */
 			const def new(self, socket, configuration) {
 				self.channel = Network.EventChannel(socket, Network.Http.Serializer)
-				self.channel.onState = def [self] (_, channel, %state) {
+				self.channel.onState = def [self] (_, channel, state) {
 					self.onState(self, state)
 				}
 				self.channel.onMessage = def [self] (_, channel) {
@@ -1191,7 +1191,7 @@ package Network {
 			 * > Calling {Network.Socket.setState} in this method can result in an
 			 * > infinite loop.
 			 */
-			var def onState(self, client, %state) {}
+			var def onState(self, client, state) {}
 
 			/**
 			 * This method can be rebound to handle connection success events. The

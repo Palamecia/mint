@@ -1,0 +1,21 @@
+load test.case
+load codec.codec
+
+@class CodecTest : Test.Case {
+	const def testTextCodecStatuses(self) {
+		let codec = Codec.TextCodec()
+		let (encodeStatus, encoded) = codec.encode('Mint', 0)
+		self.expectIsSame(encodeStatus, Codec.Status.Success)
+
+		let position = 0
+		let (decodeStatus, decoded) = codec.decode(encoded, position)
+		self.expectIsSame(decodeStatus, Codec.Status.Success)
+		self.expectEqual(decoded, 'Mint')
+
+		let partial = Serializer.DataStream.fromUtf8Bytes('€', 0, 1)
+		position = 0
+		let (partialStatus, _) = codec.decode(partial, position)
+		self.expectIsSame(partialStatus, Codec.Status.NeedMoreInput)
+		self.expectIsSame(Codec.Status.InvalidSequence, Codec.Status.InvalidSequence)
+	}
+}

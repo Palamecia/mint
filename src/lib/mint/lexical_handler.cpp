@@ -30,6 +30,7 @@
 #include "mint/memory/memory_tools.h"
 #include "mint/memory/reference.h"
 #include "mint/scheduler/scheduler.h"
+#include "mint/system/error.h"
 #include <cstddef>
 #include <cstdio>
 #include <functional>
@@ -58,6 +59,227 @@ static const mint::Symbol read_char("readChar");
 }
 
 namespace {
+
+mint::Symbol token_enum_member_name(mint::Token type) {
+	switch (type) {
+	case mint::Token::as_token:
+		return "As";
+	case mint::Token::assert_token:
+		return "Assert";
+	case mint::Token::async_token:
+		return "Async";
+	case mint::Token::await_token:
+		return "Await";
+	case mint::Token::break_token:
+		return "Break";
+	case mint::Token::case_token:
+		return "Case";
+	case mint::Token::catch_token:
+		return "Catch";
+	case mint::Token::class_token:
+		return "Class";
+	case mint::Token::const_token:
+		return "Const";
+	case mint::Token::continue_token:
+		return "Continue";
+	case mint::Token::def_token:
+		return "Def";
+	case mint::Token::default_token:
+		return "Default";
+	case mint::Token::elif_token:
+		return "Elif";
+	case mint::Token::else_token:
+		return "Else";
+	case mint::Token::enum_token:
+		return "Enum";
+	case mint::Token::exit_token:
+		return "Exit";
+	case mint::Token::final_token:
+		return "Final";
+	case mint::Token::for_token:
+		return "For";
+	case mint::Token::if_token:
+		return "If";
+	case mint::Token::in_token:
+		return "In";
+	case mint::Token::let_token:
+		return "Let";
+	case mint::Token::lib_token:
+		return "Lib";
+	case mint::Token::load_token:
+		return "Load";
+	case mint::Token::override_token:
+		return "Override";
+	case mint::Token::package_token:
+		return "Package";
+	case mint::Token::print_token:
+		return "Print";
+	case mint::Token::raise_token:
+		return "Raise";
+	case mint::Token::return_token:
+		return "Return";
+	case mint::Token::switch_token:
+		return "Switch";
+	case mint::Token::try_token:
+		return "Try";
+	case mint::Token::while_token:
+		return "While";
+	case mint::Token::yield_token:
+		return "Yield";
+	case mint::Token::var_token:
+		return "Var";
+	case mint::Token::constant_token:
+		return "Constant";
+	case mint::Token::string_token:
+		return "String";
+	case mint::Token::number_token:
+		return "Number";
+	case mint::Token::symbol_token:
+		return "Symbol";
+	case mint::Token::no_line_end_token:
+		return "NoLineEnd";
+	case mint::Token::line_end_token:
+		return "LineEnd";
+	case mint::Token::file_end_token:
+		return "FileEnd";
+	case mint::Token::comment_token:
+		return "Comment";
+	case mint::Token::dollar_token:
+		return "Dollar";
+	case mint::Token::at_token:
+		return "At";
+	case mint::Token::sharp_token:
+		return "Sharp";
+	case mint::Token::back_slash_token:
+		return "BackSlash";
+	case mint::Token::minus_right_angled_token:
+		return "MinusRightAngled";
+	case mint::Token::comma_token:
+		return "Comma";
+	case mint::Token::dbl_pipe_token:
+		return "DblPipe";
+	case mint::Token::dbl_amp_token:
+		return "DblAmp";
+	case mint::Token::pipe_token:
+		return "Pipe";
+	case mint::Token::caret_token:
+		return "Caret";
+	case mint::Token::amp_token:
+		return "Amp";
+	case mint::Token::equal_token:
+		return "Equal";
+	case mint::Token::question_token:
+		return "Question";
+	case mint::Token::question_dot_token:
+		return "QuestionDot";
+	case mint::Token::colon_token:
+		return "Colon";
+	case mint::Token::colon_equal_token:
+		return "ColonEqual";
+	case mint::Token::close_bracket_equal_token:
+		return "CloseBracketEqual";
+	case mint::Token::plus_equal_token:
+		return "PlusEqual";
+	case mint::Token::minus_equal_token:
+		return "MinusEqual";
+	case mint::Token::asterisk_equal_token:
+		return "AsteriskEqual";
+	case mint::Token::slash_equal_token:
+		return "SlashEqual";
+	case mint::Token::percent_equal_token:
+		return "PercentEqual";
+	case mint::Token::dbl_left_angled_equal_token:
+		return "DblLeftAngledEqual";
+	case mint::Token::dbl_right_angled_equal_token:
+		return "DblRightAngledEqual";
+	case mint::Token::amp_equal_token:
+		return "AmpEqual";
+	case mint::Token::pipe_equal_token:
+		return "PipeEqual";
+	case mint::Token::caret_equal_token:
+		return "CaretEqual";
+	case mint::Token::equal_colon_token:
+		return "EqualColon";
+	case mint::Token::equal_right_angled_token:
+		return "EqualRightAngled";
+	case mint::Token::dbl_dot_token:
+		return "DblDot";
+	case mint::Token::tpl_dot_token:
+		return "TplDot";
+	case mint::Token::dbl_equal_token:
+		return "DblEqual";
+	case mint::Token::tpl_equal_token:
+		return "TplEqual";
+	case mint::Token::exclamation_equal_token:
+		return "ExclamationEqual";
+	case mint::Token::exclamation_dbl_equal_token:
+		return "ExclamationDblEqual";
+	case mint::Token::is_token:
+		return "Is";
+	case mint::Token::equal_tilde_token:
+		return "EqualTilde";
+	case mint::Token::exclamation_tilde_token:
+		return "ExclamationTilde";
+	case mint::Token::left_angled_token:
+		return "LeftAngled";
+	case mint::Token::right_angled_token:
+		return "RightAngled";
+	case mint::Token::left_angled_equal_token:
+		return "LeftAngledEqual";
+	case mint::Token::right_angled_equal_token:
+		return "RightAngledEqual";
+	case mint::Token::dbl_left_angled_token:
+		return "DblLeftAngled";
+	case mint::Token::dbl_right_angled_token:
+		return "DblRightAngled";
+	case mint::Token::plus_token:
+		return "Plus";
+	case mint::Token::minus_token:
+		return "Minus";
+	case mint::Token::asterisk_token:
+		return "Asterisk";
+	case mint::Token::slash_token:
+		return "Slash";
+	case mint::Token::percent_token:
+		return "Percent";
+	case mint::Token::exclamation_token:
+		return "Exclamation";
+	case mint::Token::tilde_token:
+		return "Tilde";
+	case mint::Token::typeof_token:
+		return "Typeof";
+	case mint::Token::membersof_token:
+		return "Membersof";
+	case mint::Token::defined_token:
+		return "Defined";
+	case mint::Token::dbl_plus_token:
+		return "DblPlus";
+	case mint::Token::dbl_minus_token:
+		return "DblMinus";
+	case mint::Token::dbl_asterisk_token:
+		return "DblAsterisk";
+	case mint::Token::dot_token:
+		return "Dot";
+	case mint::Token::open_parenthesis_token:
+		return "OpenParenthesis";
+	case mint::Token::close_parenthesis_token:
+		return "CloseParenthesis";
+	case mint::Token::open_bracket_token:
+		return "OpenBracket";
+	case mint::Token::close_bracket_token:
+		return "CloseBracket";
+	case mint::Token::open_brace_token:
+		return "OpenBrace";
+	case mint::Token::close_brace_token:
+		return "CloseBrace";
+	case mint::Token::module_path_token:
+		return "ModulePath";
+	case mint::Token::regex_token:
+		return "Regex";
+	default:
+		std::unreachable();
+	}
+}
 
 class MintLexicalHandler : public mint::LexicalHandler {
 public:
@@ -115,10 +337,15 @@ protected:
 	}
 
 	bool on_token(mint::Token type, const std::string& token, std::string::size_type offset) override {
-		const auto token_value = mint::get_global_ignore_visibility(_lexical_handler_class.data<mint::Object>(),
+		const auto token_enum = mint::get_global_ignore_visibility(_lexical_handler_class.data<mint::Object>(),
 		    symbols::token);
+		const auto token_value = mint::get_global_ignore_visibility(token_enum.data<mint::Object>(),
+		    token_enum_member_name(type));
+		if (!mint::is_instance_of(token_value, mint::Data::Format::object)) {
+			mint::error("Mint lexical token entry is missing");
+		}
 		return to_boolean(_scheduler.get().invoke(_self, symbols::on_token,
-		    find_enum_value(token_value.data<mint::Object>(), static_cast<double>(type)),
+		    token_value,
 		    mint::create_string(_scheduler.get().program(), token), mint::create_unsigned_number(offset)));
 	}
 

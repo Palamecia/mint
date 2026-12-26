@@ -4,6 +4,46 @@ load system.filesystem
 load serializer.text-stream
 
 @class FileTest : Test.Case {
+	const def testStandardPathRoots(self) {
+		let roots = System.FS.getStandardPaths(System.StandardPath.Root)
+		self.expectEqual(roots.size(), 1)
+		self.expectEqual(System.FS.getStandardPath(System.StandardPath.Root), roots[0])
+		self.expectEqual(System.FS.getStandardPath(System.StandardPath.Root, '.'), roots[0])
+	}
+
+	const def testStandardPathSearch(self) {
+		let root = System.FS.getStandardPath(System.StandardPath.Root)
+		let paths = System.FS.findStandardPaths(System.StandardPath.Root, '.')
+		self.expectEqual(paths.size(), 1)
+		self.expectEqual(paths[0], root)
+		self.expectEqual(System.FS.findStandardPath(System.StandardPath.Root, '.'), root)
+
+		let missing_path = 'mint-standard-path-missing-entry'
+		self.expectEqual(System.FS.findStandardPaths(System.StandardPath.Root, missing_path).size(), 0)
+		self.expectEqual(System.FS.findStandardPath(System.StandardPath.Root, missing_path), none)
+	}
+
+	const def testStandardPathProviders(self) {
+		self.expectEqual(System.FS.getStandardPaths(System.StandardPath.Root).isEmpty(), false)
+		self.expectEqual(System.FS.getStandardPaths(System.StandardPath.Home).isEmpty(), false)
+		self.expectEqual(System.FS.getStandardPaths(System.StandardPath.Desktop).isEmpty(), false)
+		self.expectEqual(System.FS.getStandardPaths(System.StandardPath.Documents).isEmpty(), false)
+		self.expectEqual(System.FS.getStandardPaths(System.StandardPath.Musics).isEmpty(), false)
+		self.expectEqual(System.FS.getStandardPaths(System.StandardPath.Movies).isEmpty(), false)
+		self.expectEqual(System.FS.getStandardPaths(System.StandardPath.Pictures).isEmpty(), false)
+		self.expectEqual(System.FS.getStandardPaths(System.StandardPath.Download).isEmpty(), false)
+		self.expectEqual(System.FS.getStandardPaths(System.StandardPath.Applications).isEmpty(), false)
+		self.expectEqual(System.FS.getStandardPaths(System.StandardPath.Temporary).isEmpty(), false)
+		self.expectEqual(System.FS.getStandardPaths(System.StandardPath.Fonts).isEmpty(), false)
+		self.expectEqual(System.FS.getStandardPaths(System.StandardPath.Cache).isEmpty(), false)
+		self.expectEqual(System.FS.getStandardPaths(System.StandardPath.GlobalCache).isEmpty(), false)
+		self.expectEqual(System.FS.getStandardPaths(System.StandardPath.Data).isEmpty(), false)
+		self.expectEqual(System.FS.getStandardPaths(System.StandardPath.LocalData).isEmpty(), false)
+		self.expectEqual(System.FS.getStandardPaths(System.StandardPath.GlobalData).isEmpty(), false)
+		self.expectEqual(System.FS.getStandardPaths(System.StandardPath.Config).isEmpty(), false)
+		self.expectEqual(System.FS.getStandardPaths(System.StandardPath.GlobalConfig).isEmpty(), false)
+	}
+
 	const def testOpenClose(self) {
 
 		let f = System.FileStream()
@@ -61,6 +101,14 @@ load serializer.text-stream
 		self.expectEqual(noExt.getCompleteBaseName(), 'my-app')
 		self.expectEqual(noExt.getSuffix(), '')
 		self.expectEqual(noExt.getCompleteSuffix(), '')
+	}
+
+	const def testPermissions(self) {
+		let file = System.File('tests/test-system-file.mn')
+		let readUser = file.permission(System.File.Permission.ReadUser)
+		self.expectEqual(readUser, true)
+		let readOther = file.permission(System.File.Permission.ReadOther)
+		self.expectEqual(file.permission(System.File.Permission.ReadUser | System.File.Permission.ReadOther), readUser and readOther)
 	}
 
 	const def testDirectoryTrailingSeparators(self) {

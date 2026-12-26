@@ -1,0 +1,9 @@
+load test.case
+load exception.system
+
+@class SystemExceptionTest : Test.Case {
+	const def testErrnoEnum(self) {
+		self.expectEqual(Exception.SystemError.Errno.ENOENT, 2)
+		self.expectEqual(Exception.SystemError.Errno.EINVAL, 22)
+	}
+}

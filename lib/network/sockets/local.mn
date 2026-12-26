@@ -33,7 +33,7 @@ package Network {
 	 * This enum describes the options of a local socket. The effective value of the option code can depend on the current
 	 * system.
 	 */
-	@enum LocalSocketOption {
+	@enum LocalSocketOption : number? {
 		// TODO: add options
 	}
 

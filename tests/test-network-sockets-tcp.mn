@@ -1,0 +1,17 @@
+load test.case
+load network.endpoints.ip
+load network.sockets.tcp
+
+@class TcpSocketOptionTest : Test.Case {
+	const def testTcpSocketOption(self) {
+		let socket = Network.TcpSocket()
+		let endpoint = Network.IpEndpoint('127.0.0.1', 0)
+		self.expectEqual(socket.open(endpoint.getIpVersion()), true)
+
+		if defined Network.TcpSocketOption.NODELAY {
+			socket.setSocketOption(Network.TcpSocketOption.NODELAY, true)
+			self.expectEqual(socket.getSocketOption(Network.TcpSocketOption.NODELAY), true)
+		}
+		socket.close()
+	}
+}

@@ -413,6 +413,19 @@ Reference::Flags mint::ClassDescription::get_flags() const {
 	return _flags;
 }
 
+bool mint::ClassDescription::is_enum() const {
+	return _is_enum;
+}
+
+const TypeAnnotation& mint::ClassDescription::enum_underlying_type() const {
+	return _enum_underlying_type;
+}
+
+void mint::ClassDescription::set_enum(TypeAnnotation underlying_type) {
+	_enum_underlying_type = std::move(underlying_type);
+	_is_enum = true;
+}
+
 std::span<const SymbolPath> mint::ClassDescription::bases() const {
 	return _bases;
 }

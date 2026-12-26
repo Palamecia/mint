@@ -613,8 +613,16 @@ contexts:
   enum_name_rule:
     - match: '{{symbol_token}}'
       scope: entity.name.enum.mn
-      pop: true
+      set: enum_underlying_type_rule
     - include: else_pop
+
+  enum_underlying_type_rule:
+    - match: ':'
+      scope: punctuation.separator.type.mn
+      push: type_annotation_rule
+    - match: '(?=\{)'
+      pop: true
+    - include: else_error
 
   enum_block_rule:
     - match: '\{'
@@ -638,6 +646,10 @@ contexts:
         - match: '='
           scope: keyword.operator.assignment.mn
           set:
+            - include: string_rule
+            - match: '{{constant_token}}'
+              scope: constant.language.mn
+              pop: true
             - match: '{{number_token}}'
               scope: constant.numeric.mn
               pop: true
@@ -1446,6 +1458,9 @@ contexts:
     - include: else_pop
 
   type_annotation_rule:
+    - match: 'none{{identifier_break}}'
+      scope: entity.name.type.mn
+      set: type_annotation_tail_rule
     - match: '{{symbol_token}}'
       scope: entity.name.type.mn
       set: type_annotation_tail_rule

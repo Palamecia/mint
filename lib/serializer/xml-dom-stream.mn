@@ -54,7 +54,7 @@ package Serializer {
 	 * XML, an instance of {Serializer.DocumentStream.InvalidDocument} is raised.
 	 */
 	override const def read(self) {
-		while let token = Serializer.XmlStream.read(self) {
+		while let %token = Serializer.XmlStream.read(self) {
 			switch token {
 			case Serializer.XmlStream.TokenType.Invalid:
 				return none
@@ -348,7 +348,7 @@ package Serializer {
 	/**
 	 * This enum describes the error codes of DOM exceptions.
 	 */
-	enum Code {
+	enum Code : number {
 		INDEX_SIZE_ERR = 1
 		DOMSTRING_SIZE_ERR = 2
 		HIERARCHY_REQUEST_ERR = 3

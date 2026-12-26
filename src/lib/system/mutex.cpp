@@ -109,20 +109,12 @@ public:
 	}
 };
 
-AbstractMutex::Kind to_abstract_mutex_kind(mint::Cursor& cursor, const mint::Reference& value) {
-	return static_cast<AbstractMutex::Kind>(
-	    mint::to_integer<std::underlying_type_t<AbstractMutex::Kind>>(cursor, value));
+mint::Reference mint_mutex_create_normal(mint::Cursor& cursor) {
+	return mint::create_c_object<std::unique_ptr<AbstractMutex>>(cursor.program(), std::make_unique<Mutex>());
 }
 
-mint::Reference mint_mutex_create(mint::Cursor& cursor, const mint::Reference& kind) {
-	switch (to_abstract_mutex_kind(cursor, kind)) {
-	case AbstractMutex::Kind::normal:
-		return mint::create_c_object<std::unique_ptr<AbstractMutex>>(cursor.program(), std::make_unique<Mutex>());
-	case AbstractMutex::Kind::recursive:
-		return mint::create_c_object<std::unique_ptr<AbstractMutex>>(cursor.program(),
-		    std::make_unique<RecursiveMutex>());
-	}
-	return {};
+mint::Reference mint_mutex_create_recursive(mint::Cursor& cursor) {
+	return mint::create_c_object<std::unique_ptr<AbstractMutex>>(cursor.program(), std::make_unique<RecursiveMutex>());
 }
 
 mint::Reference mint_mutex_get_kind(mint::FunctionHelper& helper, const mint::Reference& self) {
@@ -162,7 +154,8 @@ mint::Reference mint_mutex_try_lock(mint::Cursor& /*cursor*/, const mint::Refere
 
 }
 
-MINT_EXPORT_FUNCTION(mint_mutex_create, 1)
+MINT_EXPORT_FUNCTION(mint_mutex_create_normal, 0)
+MINT_EXPORT_FUNCTION(mint_mutex_create_recursive, 0)
 MINT_EXPORT_FUNCTION(mint_mutex_get_kind, 1)
 MINT_EXPORT_FUNCTION(mint_mutex_lock, 1)
 MINT_EXPORT_FUNCTION(mint_mutex_unlock, 1)

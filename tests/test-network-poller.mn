@@ -1,0 +1,10 @@
+load test.case
+load network.poller
+
+@class NetworkPollerTest : Test.Case {
+	const def testPollEventEnumMask(self) {
+		self.expectEqual(Network.PollEvent.Read, 0x0001)
+		self.expectEqual(Network.PollEvent.Write, 0x0002)
+		self.expectEqual(Network.PollEvent.Read | Network.PollEvent.Write, 0x0003)
+	}
+}

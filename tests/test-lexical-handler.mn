@@ -1,0 +1,25 @@
+load test.case
+load mint.lexical-handler
+
+@class TokenRecordingHandler : LexicalHandler {
+	var sawReturn = false
+	var sawNumber = false
+
+	override var def onToken(self, type, token, offset) {
+		if type is LexicalHandler.Token.Return {
+			self.sawReturn = true
+		} elif type is LexicalHandler.Token.Number {
+			self.sawNumber = true
+		}
+		return true
+	}
+}
+
+@class LexicalHandlerTest : Test.Case {
+	const def testTokenEnumCallbacks(self) {
+		let handler = TokenRecordingHandler()
+		self.expectEqual(handler.parse('return 1'), true)
+		self.expectEqual(handler.sawReturn, true)
+		self.expectEqual(handler.sawNumber, true)
+	}
+}

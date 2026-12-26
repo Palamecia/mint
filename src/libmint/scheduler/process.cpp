@@ -315,7 +315,7 @@ void dump_cause(const Cursor::Exception& cause, const Program& program) {
 }
 
 void Process::on_error() {
-	if (const auto* exception = _cursor->get_exception()) {
+	if (const auto* exception = _cursor->get_exception(); exception && !exception->caught) {
 		if (exception->cause) {
 			dump_cause(*exception->cause, _cursor->program());
 		}

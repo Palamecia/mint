@@ -177,6 +177,13 @@ mint::Reference mint_type_is_class(mint::Cursor& /*cursor*/, const mint::Referen
 	return mint::create_boolean(mint::is_class(object));
 }
 
+mint::Reference mint_type_is_enum(mint::Cursor& /*cursor*/, const mint::Reference& type) {
+	if (mint::is_instance_of(type, mint::Data::Format::object)) {
+		return mint::create_boolean(type.data<mint::Object>().metadata.get_description().is_enum());
+	}
+	return mint::create_boolean(false);
+}
+
 mint::Reference mint_type_is_object(mint::Cursor& /*cursor*/, const mint::Reference& object) {
 	if (mint::is_instance_of(object, mint::Data::Format::object)) {
 		return mint::create_boolean(mint::is_object(object.data<mint::Object>()));
@@ -275,6 +282,7 @@ MINT_EXPORT_FUNCTION(mint_type_get_member_owner, 2);
 MINT_EXPORT_FUNCTION(mint_type_is_trivially_copyable, 1);
 MINT_EXPORT_FUNCTION(mint_type_deep_copy, 1);
 MINT_EXPORT_FUNCTION(mint_type_is_class, 1);
+MINT_EXPORT_FUNCTION(mint_type_is_enum, 1);
 MINT_EXPORT_FUNCTION(mint_type_is_object, 1);
 MINT_EXPORT_FUNCTION(mint_type_super, 1);
 MINT_EXPORT_FUNCTION(mint_type_is_base_of, 2);

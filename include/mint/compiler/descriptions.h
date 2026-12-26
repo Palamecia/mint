@@ -185,6 +185,8 @@ class MINT_EXPORT ClassDescription : public SymbolScope {
 	Symbol _name;
 	std::vector<SymbolPath> _bases;
 	Reference::Flags _flags = Reference::default_flags;
+	bool _is_enum = false;
+	TypeAnnotation _enum_underlying_type;
 	std::vector<std::unique_ptr<MemberDescriptionEntry>> _members;
 	std::vector<std::unique_ptr<ClassDescription>> _classes;
 
@@ -204,6 +206,10 @@ public:
 	[[nodiscard]] SymbolPath get_path() const;
 	[[nodiscard]] ModuleId get_module_id() const;
 	[[nodiscard]] Reference::Flags get_flags() const;
+
+	[[nodiscard]] bool is_enum() const;
+	[[nodiscard]] const TypeAnnotation& enum_underlying_type() const;
+	void set_enum(TypeAnnotation underlying_type);
 
 	[[nodiscard]] bool is_root_scope() const override;
 	[[nodiscard]] auto* get_owner_package(this auto&& self);

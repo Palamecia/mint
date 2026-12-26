@@ -1,0 +1,20 @@
+load test.case
+load system.os
+
+@class OperatingSystemTest : Test.Case {
+	const def testOperatingSystemTypeEnum(self) {
+		let type = System.OS.getType()
+		switch type {
+		case is System.OSType.Linux:
+			break
+		case is System.OSType.Windows:
+			break
+		case is System.OSType.FreeBSD:
+			break
+		case is System.OSType.MacOS:
+			break
+		default:
+			self.fail()
+		}
+	}
+}

@@ -52,6 +52,189 @@ std::optional<std::string> compile(const std::string& source) {
 	} \
 	while (false)
 
+TEST(enum_declarations, untyped_enums_are_instances_without_explicit_values) {
+	EXPECT_COMPILES(R"mn(enum InstanceEnum {
+    First
+    Second
+}
+)mn");
+	EXPECT_COMPILE_ERROR(R"mn(enum InstanceEnum {
+    First = 0
+}
+)mn",
+	    "cannot have explicit values");
+}
+
+TEST(enum_declarations, member_constantness_depends_on_underlying_type) {
+	auto scheduler = mint::Scheduler();
+	const auto process = scheduler.enable_testing();
+	auto stream = mint::BufferStream(R"mn(enum InstanceEnum {
+    First
+}
+
+enum NumberEnum : number {
+    First
+}
+)mn");
+	auto& module = scheduler.program().create_module({"test"}, mint::Module::State::ready);
+	auto compiler = mint::Compiler(scheduler.program(), module);
+	ASSERT_NO_THROW(compiler.build(stream));
+
+	const auto* instance_enum = module.description.find_class(mint::Symbol("InstanceEnum"));
+	ASSERT_NE(nullptr, instance_enum);
+	const auto* instance_member = instance_enum->find_attribute(mint::Symbol("First"));
+	ASSERT_NE(nullptr, instance_member);
+	EXPECT_EQ(mint::Reference::global | mint::Reference::const_address, instance_member->flags);
+
+	const auto* number_enum = module.description.find_class(mint::Symbol("NumberEnum"));
+	ASSERT_NE(nullptr, number_enum);
+	const auto* number_member = number_enum->find_attribute(mint::Symbol("First"));
+	ASSERT_NE(nullptr, number_member);
+	EXPECT_EQ(mint::Reference::global | mint::Reference::const_address | mint::Reference::const_value,
+	    number_member->flags);
+}
+
+TEST(enum_declarations, typed_enums_validate_member_values) {
+	EXPECT_COMPILES(R"mn(enum NumberEnum : number {
+    Zero
+    One
+    Five = 5
+}
+
+enum TextEnum : string {
+    Hello = "Hello"
+}
+
+enum BooleanEnum : boolean {
+    Enabled = true
+}
+)mn");
+	EXPECT_COMPILE_ERROR(R"mn(enum TextEnum : string {
+    Hello
+}
+)mn",
+	    "requires an explicit value");
+	EXPECT_COMPILE_ERROR(R"mn(enum BooleanEnum : boolean {
+    Enabled = 1
+}
+)mn",
+	    "value must match underlying type");
+	EXPECT_COMPILE_ERROR("enum UnsupportedEnum : array {}",
+	    "enum underlying type must contain only 'number', 'string', 'boolean', or 'none'");
+}
+
+TEST(enum_declarations, union_underlying_types_accept_matching_constants_and_autoincrement) {
+	EXPECT_COMPILES(R"mn(enum OptionalNumber : number? {
+    Zero
+    One
+    Missing = none
+    Five = 5
+    Six
+}
+
+enum TextOrNone : string | none {
+    Missing = none
+    Hello = "Hello"
+}
+
+enum Mixed : number | string | boolean | none {
+    Zero
+    Text = "text"
+    Enabled = true
+    Missing = none
+    One
+}
+)mn");
+	EXPECT_COMPILE_ERROR(R"mn(enum OptionalNumber : number? {
+    Wrong = "text"
+}
+)mn",
+	    "value must match underlying type");
+	EXPECT_COMPILE_ERROR(R"mn(enum TextOrNone : string | none {
+    Missing
+}
+)mn",
+	    "requires an explicit value");
+}
+
+TEST(enum_declarations, typed_enum_parameters_accept_compatible_underlying_values) {
+	EXPECT_COMPILES(R"mn(enum NumberEnum : number {
+    Zero
+    One
+}
+
+enum OptionalNumber : number? {
+    Zero
+    Missing = none
+}
+
+enum TextOrNone : string | none {
+    Text = "text"
+    Missing = none
+}
+
+enum BooleanEnum : boolean {
+    Enabled = true
+    Disabled = false
+}
+
+@def takesNumberEnum(value: NumberEnum) {}
+@def takesOptionalNumber(value: OptionalNumber) {}
+@def takesTextOrNone(value: TextOrNone) {}
+@def takesBooleanEnum(value: BooleanEnum) {}
+
+takesNumberEnum(NumberEnum.Zero)
+takesNumberEnum(42)
+takesOptionalNumber(42)
+takesOptionalNumber(none)
+takesTextOrNone("text")
+takesTextOrNone(none)
+takesBooleanEnum(true)
+)mn");
+	EXPECT_COMPILE_ERROR(R"mn(enum NumberEnum : number {
+    Zero
+}
+
+@def takesNumberEnum(value: NumberEnum) {}
+takesNumberEnum("text")
+)mn",
+	    "cannot pass");
+	EXPECT_COMPILE_ERROR(R"mn(enum BooleanEnum : boolean {
+    Enabled = true
+}
+
+@def takesBooleanEnum(value: BooleanEnum) {}
+takesBooleanEnum(1)
+)mn",
+	    "cannot pass");
+	EXPECT_COMPILE_ERROR(R"mn(enum TextOrNone : string | none {
+    Text = "text"
+    Missing = none
+}
+
+@def takesTextOrNone(value: TextOrNone) {}
+takesTextOrNone(42)
+)mn",
+	    "cannot pass");
+	EXPECT_COMPILE_ERROR(R"mn(enum OptionalNumber : number? {
+    Zero
+    Missing = none
+}
+
+@def takesOptionalNumber(value: OptionalNumber) {}
+takesOptionalNumber("text")
+)mn",
+	    "cannot pass");
+	EXPECT_COMPILE_ERROR(R"mn(enum InstanceEnum {
+    Zero
+}
+
+@def takesInstanceEnum(value: InstanceEnum) {}
+takesInstanceEnum(42)
+)mn",
+	    "cannot pass");
+}
+
 /* ------------------------------------------------------------------------ */
 /* Calls to the parent implementation                                       */
 /* ------------------------------------------------------------------------ */

@@ -87,6 +87,10 @@ std::unique_ptr<Class> mint::ClassBuilder::make_class(const ClassDescription& de
 	    description);
 	metadata->_description = &description;
 
+	if (description.is_enum() && description.enum_underlying_type().is_undefined()) {
+		metadata->disable_trivial_copy();
+	}
+
 	const auto member_definitions = import_member_definitions(*metadata, description);
 
 	const auto bases = description.bases();
@@ -96,6 +100,11 @@ std::unique_ptr<Class> mint::ClassBuilder::make_class(const ClassDescription& de
 
 	for (const auto& [symbol, values] : member_definitions) {
 		auto value = make_value(symbol, values);
+		if (description.is_enum() && description.enum_underlying_type().is_undefined()
+		    && value.data().format() == Data::Format::none) {
+			value = make_reference<Object>(value.flags(), *metadata);
+			value.data<Object>().construct();
+		}
 		if (value.flags() & Reference::global) {
 			auto info = make_member_info({
 			    .owner = std::ref(*metadata),
@@ -129,6 +138,21 @@ std::unique_ptr<Class> mint::ClassBuilder::make_class(const ClassDescription& de
 		        .owner = std::ref(*metadata),
 		        .value = make_reference<Object>(desc.get_flags(), desc.generate(*this)),
 		    }));
+	}
+
+	if (description.is_enum() && description.enum_underlying_type().is_undefined()) {
+		if (!metadata->find_operator(Class::eq_operator)) {
+			metadata->create_builtin_member(Class::eq_operator, program().create_builtin_method(*metadata, R"""(
+				def (const self, const other) {
+					return self is other
+				})"""));
+		}
+		if (!metadata->find_operator(Class::ne_operator)) {
+			metadata->create_builtin_member(Class::ne_operator, program().create_builtin_method(*metadata, R"""(
+				def (const self, const other) {
+					return !(self is other)
+				})"""));
+		}
 	}
 
 	return metadata;

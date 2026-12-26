@@ -884,7 +884,7 @@ package Network {
 		 * > Calling {@see Network.Socket.setState} in this method can result
 		 * > in an infinite loop.
 		 */
-		const def notifyStateChanged(self, %state) {
+		const def notifyStateChanged(self, state) {
 			self.onState(self, state)
 		}
 
@@ -1016,7 +1016,7 @@ package Network {
 		 * > Calling {Network.Socket.setState} in this method can result in an
 		 * > infinite loop.
 		 */
-		var def onState(self, channel, %state) {}
+		var def onState(self, channel, state) {}
 
 		/**
 		 * This method can be rebound to handle message events. The `channel`

@@ -390,40 +390,58 @@
     "enum_rule": {
       "patterns": [
         {
-			    "name": "meta.enum.declaration.mn",
-          "begin": "\\b(enum)\\s+([^\\s!-@\\[-^`\\{-~][^\\s!-\\/:-@\\[-^`\\{-~]*)\\s*({)",
+          "name": "meta.enum.declaration.mn",
+          "begin": "\\b(enum)\\s+([^\\s!-@\\[-^`\\{-~][^\\s!-\\/:-@\\[-^`\\{-~]*)",
           "beginCaptures": {
             "1": {
               "name": "storage.type.enum.mn"
             },
             "2": {
               "name": "entity.name.type.enum.mn"
-            },
-            "3": {
-              "name": "punctuation.definition.block.mn"
             }
           },
-          "end": "(})",
-          "endCaptures": {
-            "1": {
-              "name": "punctuation.definition.block.mn"
-            }
-          },
+          "end": "(?<=\\})",
           "patterns": [
             {
               "include": "#comment"
             },
             {
-              "begin": "([^\\s!-@\\[-^`\\{-~][^\\s!-\\/:-@\\[-^`\\{-~]*)",
+              "match": "(:)",
+              "name": "punctuation.separator.type.mn"
+            },
+            {
+              "include": "#type_annotation_rule"
+            },
+            {
+              "begin": "(\\{)",
               "beginCaptures": {
                 "1": {
-                  "name": "variable.other.enummember.mn"
+                  "name": "punctuation.definition.block.mn"
                 }
               },
-              "end": "(?=$)",
+              "end": "(\\})",
+              "endCaptures": {
+                "1": {
+                  "name": "punctuation.definition.block.mn"
+                }
+              },
               "patterns": [
                 {
-                  "include": "#expr_stmt_rule"
+                  "include": "#comment"
+                },
+                {
+                  "begin": "([^\\s!-@\\[-^`\\{-~][^\\s!-\\/:-@\\[-^`\\{-~]*)",
+                  "beginCaptures": {
+                    "1": {
+                      "name": "variable.other.enummember.mn"
+                    }
+                  },
+                  "end": "(?=$)",
+                  "patterns": [
+                    {
+                      "include": "#expr_stmt_rule"
+                    }
+                  ]
                 }
               ]
             }

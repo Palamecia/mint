@@ -359,7 +359,7 @@ load serializer.text-stream
 	 * 
 	 * If this method returns `false` the parser stops and reports an error.
 	 */
-	var def onToken(self, %type, token, offset) {
+	var def onToken(self, type, token, offset) {
 		return true
 	}
 

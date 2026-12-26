@@ -63,7 +63,9 @@ mint::Reference mint_locale_list(mint::Cursor& cursor) {
 
 mint::Reference mint_locale_current(mint::Cursor& cursor) {
 	try {
-		return mint_system::make_success(cursor, mint::create_c_object<mint_system::LocaleData>(cursor.program()));
+		auto locale = mint_system::LocaleData();
+		return mint_system::make_success(cursor,
+		    mint::create_c_object<mint_system::LocaleData>(cursor.program(), std::move(locale)));
 	}
 	catch (const std::system_error& error) {
 		return mint_system::make_failure(cursor, error.code().value());
@@ -72,8 +74,9 @@ mint::Reference mint_locale_current(mint::Cursor& cursor) {
 
 mint::Reference mint_locale_create(mint::Cursor& cursor, const mint::Reference& name) {
 	try {
+		auto locale = mint_system::LocaleData(mint::to_string(name));
 		return mint_system::make_success(cursor,
-		    mint::create_c_object<mint_system::LocaleData>(cursor.program(), mint::to_string(name)));
+		    mint::create_c_object<mint_system::LocaleData>(cursor.program(), std::move(locale)));
 	}
 	catch (const std::system_error& error) {
 		return mint_system::make_failure(cursor, error.code().value());

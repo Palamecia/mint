@@ -31,6 +31,7 @@
 #include <nl_types.h>
 #include <string>
 #include <system_error>
+#include <utility>
 
 #ifdef MINT_OS_LINUX
 #include <bits/types/locale_t.h>
@@ -68,6 +69,9 @@ mint_system::LocaleData::LocaleData(locale_t locale) :
 		throw std::system_error(errno, std::generic_category(), "newlocale");
 	}
 }
+
+mint_system::LocaleData::LocaleData(LocaleData&& other) noexcept :
+    _locale(std::exchange(other._locale, nullptr)) {}
 
 mint_system::LocaleData::~LocaleData() {
 	if (_locale) {

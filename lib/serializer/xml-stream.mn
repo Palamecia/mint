@@ -1728,11 +1728,11 @@ package Serializer {
 		+ final namespaceUri = ''
 		+ final qualifiedName = ''
 		+ final text = ''
-		+ final type = null
+		+ final type: Serializer.XmlStream.TokenType? = none
 
 		+ final hasCheckedStartDocument = false
 		+ final tokenString = ''
-		+ final state = null
+		+ final state: Serializer.XmlStream.Reader.State? = none
 	}
 
 	/**

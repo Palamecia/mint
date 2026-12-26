@@ -1,0 +1,9 @@
+load test.case
+load mint.lang
+
+@class MintLangTest : Test.Case {
+	const def testExitStatusEnum(self) {
+		self.expectEqual(ExitStatus.Success, 0)
+		self.expectEqual(ExitStatus.Failure, 1)
+	}
+}

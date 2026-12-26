@@ -45,7 +45,7 @@ package System {
 		/**
 		 * This enum describe the clock precision.
 		 */
-		enum ClockType {
+		enum ClockType : number {
 			Monotonic = 0
 		}
 		

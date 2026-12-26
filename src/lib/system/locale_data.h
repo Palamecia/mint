@@ -41,7 +41,7 @@ public:
 	LocaleData();
 	explicit LocaleData(const std::string& name);
 	LocaleData(const LocaleData&) = delete;
-	LocaleData(LocaleData&&) = delete;
+	LocaleData(LocaleData&& other) noexcept;
 	~LocaleData();
 
 	LocaleData& operator=(const LocaleData&) = delete;

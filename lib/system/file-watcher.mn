@@ -43,7 +43,7 @@ package System {
 		 * This enum describes the different modifications that can be watched
 		 * on a file.
 		 */
-		enum Change {
+		enum Change : number {
 			/// The file name has changed
 			Name = 0x01
 			/// The content of the file has changed

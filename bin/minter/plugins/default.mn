@@ -765,7 +765,7 @@ load system.uri
     }
 
     - class Parser : LexicalHandler {
-        enum SymbolKind {
+        enum SymbolKind : number {
             File = 1
             Module = 2
             Namespace = 3
@@ -838,7 +838,7 @@ load system.uri
             return true
         }
 
-        override const def onToken(self, % type, token, offset) {
+        override const def onToken(self, type, token, offset) {
             if self.getState() == DefaultPlugin.Parser.State.ExpectType {
                 switch type {
                 case is LexicalHandler.Token.Symbol:
@@ -1320,11 +1320,11 @@ load system.uri
             return self.states[-1]
         }
 
-        - final const def setState(self, %state) {
+        - final const def setState(self, state) {
             return self.states[-1] = state
         }
 
-        - final const def pushState(self, %state) {
+        - final const def pushState(self, state) {
             return self.states << state
         }
 

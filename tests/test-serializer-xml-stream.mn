@@ -49,4 +49,18 @@ load serializer.xml-stream
 		s.writeEndDocument()
 		self.expectEqual(str, '<document><test/></document>')
 	}
+
+	const def testReadElementTextBehaviors(self) {
+		var included = Serializer.XmlStream('<root>before<child>inside</child>after</root>')
+		included.read()
+		included.read()
+		let includedText = included.readElementText(Serializer.XmlStream.ReadElementTextBehavior.IncludeChildElements)
+		self.expectEqual(includedText, 'beforeinsideafter')
+
+		var skipped = Serializer.XmlStream('<root>before<child>inside</child>after</root>')
+		skipped.read()
+		skipped.read()
+		let skippedText = skipped.readElementText(Serializer.XmlStream.ReadElementTextBehavior.SkipChildElements)
+		self.expectEqual(skippedText, 'beforeafter')
+	}
 }

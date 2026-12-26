@@ -184,7 +184,7 @@
 	/**
 	 * This enum describes the modifiers of the member.
 	 */
-	enum Flag {
+	enum Flag : number {
 		/// Empty flag for default created member.
 		None = 0x00
 		/// The member has const value.
@@ -430,6 +430,14 @@
  */
 @def [g_lib: library = lib('libmint-mint')] isClass(object) {
 	return g_lib.call('mint_type_is_class', object)
+}
+
+/**
+ * Returns `true` if `type` is an enum class or an instance of an enum; otherwise
+ * returns `false`.
+ */
+@def [g_lib: library = lib('libmint-mint')] isEnum(type) {
+	return g_lib.call('mint_type_is_enum', type)
 }
 
 /**

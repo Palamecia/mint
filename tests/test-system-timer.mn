@@ -6,7 +6,7 @@ load system.poller
     const def testOneShotBehavior(self) {
         
         let poller = System.Poller()
-        let timer = System.Timer()
+        let timer = System.Timer(System.Timer.ClockType.Monotonic)
         let tickCount = 0
 
         self.expectEqual(poller.watch(timer, def [...] {

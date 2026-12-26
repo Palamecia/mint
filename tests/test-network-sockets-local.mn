@@ -1,0 +1,8 @@
+load test.case
+load network.sockets.local
+
+@class LocalSocketOptionTest : Test.Case {
+	const def testEmptyLocalSocketOptionEnum(self) {
+		self.expectEqual(Network.LocalSocketOption.isTriviallyCopyable(), true)
+	}
+}

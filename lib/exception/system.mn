@@ -39,7 +39,7 @@ package Exception {
 	 * This enum provides the list of `errno` codes. The effective value of the
 	 * error code can depend on the current system.
 	 */
-	enum Errno {
+	enum Errno : number {
 		/// Operation not permitted
 		EPERM = 1
 		/// No such file or directory

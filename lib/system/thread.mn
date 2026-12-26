@@ -63,8 +63,15 @@ package System {
 		 * Creates a new mutex. The `kind` parameter describe the behavior of
 		 * the mutex an must be an instance of {System.Mutex.Kind}.
 		 */
-		const def new(self, kind = System.Mutex.Kind.Normal) {
-			self.d_ptr = System.Mutex.g_lib.call('mint_mutex_create', kind)
+		const def new(self, %kind: System.Mutex.Kind = System.Mutex.Kind.Normal) {
+			switch kind {
+			case is System.Mutex.Kind.Normal:
+				self.d_ptr = System.Mutex.g_lib.call('mint_mutex_create_normal')
+				break
+			case is System.Mutex.Kind.Recursive:
+				self.d_ptr = System.Mutex.g_lib.call('mint_mutex_create_recursive')
+				break
+			}
 		}
 
 		/**
@@ -99,8 +106,8 @@ package System {
 		/**
 		 * Returns the behavior of this mutex as a value from {System.Mutex.Kind}.
 		 */
-		const def getKind(const self) {
-			return System.Mutex.g_lib.call('mint_mutex_get_kind', self.d_ptr)
+		const def getKind(const self) -> System.Mutex.Kind {
+			return System.Mutex.g_lib.call('mint_mutex_get_kind', self.d_ptr) as System.Mutex.Kind
 		}
 
 		/// Global library handle.
@@ -550,7 +557,7 @@ package System {
 		}
 
 		/// Internal state.
-		- final %state = null
+		- final state = null
 
 		/// Internal value.
 		- final value = none

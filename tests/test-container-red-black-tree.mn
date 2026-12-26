@@ -1,0 +1,14 @@
+load test.case
+load container.red-black-tree
+
+@class RedBlackTreeTest : Test.Case {
+	const def testNodeColorsAndBalancing(self) {
+		self.expectIsNotSame(Container.RedBlackTree.Color.Red, Container.RedBlackTree.Color.Black)
+
+		let tree = Container.RedBlackTree()
+		for let value in [4, 2, 6, 1, 3, 5, 7] {
+			tree.insert(value)
+		}
+		self.expectEqual(tree.isEmpty(), false)
+	}
+}

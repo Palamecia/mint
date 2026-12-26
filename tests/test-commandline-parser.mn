@@ -106,4 +106,34 @@ load mint.commandline-parser
 
 		self.cleanupTempApp(tmpBase, 'my-app', mainFilePath)
 	}
+
+	const def testArgumentTypeAndActions(self) {
+		var stored = ''
+		var enabled = false
+		var count = 0
+		var called = ''
+		var positional = ''
+		let parser = CommandLineParser()
+		parser.addArgument('store', {'target': stored, 'parameter': ['value']})
+		parser.addArgument('flag', {'target': enabled})
+		parser.addArgument('count', {'target': count, 'action': CommandLineParser.Action.Count})
+		parser.addArgument('call', {
+			'target': def [called] (value) {
+				called = value
+			},
+			'parameter': ['value']
+		})
+		parser.addPositionalArgument('positional', {'target': def [positional] (value) {
+			positional = value
+		}})
+
+		parser.parse(['tests/test-commandline-parser.mn', '--store', 'stored', '--flag', '--count', '--call', 'called', 'positional'])
+
+		self.expectEqual(stored, 'stored')
+		self.expectEqual(enabled, true)
+		self.expectEqual(count, 1)
+		self.expectEqual(called, 'called')
+		self.expectEqual(positional, 'positional')
+		self.expectEqual(CommandLineParser.Action.Store is CommandLineParser.Action.Store, true)
+	}
 }

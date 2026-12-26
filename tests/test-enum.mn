@@ -1,10 +1,42 @@
 load test.case
 load mint.enum
+load mint.type
 
-@enum TestEnum {
-	first = 0
-	next = 1
+@enum TestEnum : number {
+	first
+	next
 	last = 2
+}
+
+@enum TextEnum : string {
+	hello = "Hello"
+	world = "World"
+}
+
+@enum BooleanEnum : boolean {
+	enabled = true
+	disabled = false
+}
+
+@enum OptionalNumberEnum : number? {
+	zero
+	one
+	missing = none
+	five = 5
+	six
+}
+
+@enum MixedUnderlyingEnum : number | string | boolean | none {
+	zero
+	text = "text"
+	enabled = true
+	missing = none
+	one
+}
+
+@enum InstanceEnum {
+	first
+	second
 }
 
 @class EnumTest : Test.Case {
@@ -18,5 +50,31 @@ load mint.enum
 		self.expectIsSame(TestEnum.findEnumValue(0), TestEnum.first)
 		self.expectIsSame(TestEnum.findEnumValue(1), TestEnum.next)
 		self.expectIsSame(TestEnum.findEnumValue(2), TestEnum.last)
+	}
+
+	const def testUnderlyingValues(self) {
+		self.expectEqual(TextEnum.hello, "Hello")
+		self.expectEqual(TextEnum.world, "World")
+		self.expectEqual(BooleanEnum.enabled, true)
+		self.expectEqual(BooleanEnum.disabled, false)
+		self.expectEqual(OptionalNumberEnum.zero, 0)
+		self.expectEqual(OptionalNumberEnum.one, 1)
+		self.expectEqual(OptionalNumberEnum.missing, none)
+		self.expectEqual(OptionalNumberEnum.five, 5)
+		self.expectEqual(OptionalNumberEnum.six, 6)
+		self.expectEqual(MixedUnderlyingEnum.zero, 0)
+		self.expectEqual(MixedUnderlyingEnum.text, "text")
+		self.expectEqual(MixedUnderlyingEnum.enabled, true)
+		self.expectEqual(MixedUnderlyingEnum.missing, none)
+		self.expectEqual(MixedUnderlyingEnum.one, 1)
+	}
+
+	const def testDefaultEnumInstances(self) {
+		self.expectEqual(typeof InstanceEnum.first, "InstanceEnum")
+		self.expectEqual(InstanceEnum.isTriviallyCopyable(), false)
+		self.expectIsSame(InstanceEnum.first, InstanceEnum.first)
+		self.expectIsNotSame(InstanceEnum.first, InstanceEnum.second)
+		self.expectEqual(InstanceEnum.first, InstanceEnum.first)
+		self.expectNotEqual(InstanceEnum.first, InstanceEnum.second)
 	}
 }

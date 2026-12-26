@@ -25,6 +25,8 @@
  * This module provides tools to manage the file system informations.
  */
 
+load exception.system
+
 package System {
 
     /**
@@ -40,9 +42,9 @@ package System {
         Desktop
         /// A document location like `'~/Documents'` or `'C:/Users/<user>/Documents'`
         Documents
-        /// A music location like `'~/Musics'` or `'C:/Users/<user>/Musics'`
+        /// A music location like `'~/Music'` or `'C:/Users/<user>/Music'`
         Musics
-        /// A document location like `'~/Movies'` or `'C:/Users/<user>/Movies'`
+        /// A movie location like `'~/Movies'`, `'~/Videos'` or `'C:/Users/<user>/Videos'`
         Movies
         /// A picture location like `'~/Pictures'` or `'C:/Users/<user>/Pictures'`
         Pictures
@@ -52,21 +54,21 @@ package System {
         Applications
         /// A temporary location like `'/tmp'` or `'C:/Users/<user>/AppData/Local/Temp'`
         Temporary
-        /// A font location like `'/usr/share/fonts'` or `'C:/Windows/Fonts'`
+        /// A font location like `'/usr/share/fonts'`, `'~/Library/Fonts'` or `'C:/Windows/Fonts'`
         Fonts
         /// A cache location like `'~/.cache'` or `'C:/Users/<user>/AppData/Local/Cache'`
         Cache
-        /// A global cache location like `'/var/cache'` or `'C:/ProgramData/???'`
+        /// A global cache location like `'/var/cache'`, `'/Library/Caches'` or `'C:/ProgramData/Cache'`
         GlobalCache
-        /// A data location like `'~/???'` or `'C:/Users/<user>/AppData/Roaming'`
+        /// A data location like `'~/.local/share'`, `'~/Library/Application Support'` or `'C:/Users/<user>/AppData/Roaming'`
         Data
-        /// A local data location like `'~/.local/share'` or `'C:/Users/<user>/AppData/Local'`
+        /// A local data location like `'~/.local/share'`, `'~/Library/Application Support'` or `'C:/Users/<user>/AppData/Local'`
         LocalData
-        /// A global data location like `'/usr/share'` or `'C:/ProgramData'`
+        /// A global data location like `'/usr/share'`, `'/Library/Application Support'` or `'C:/ProgramData'`
         GlobalData
-        /// A configuration location like `'~/.config'` or `'C:/Users/<user>/AppData/Local/???'`
+        /// A configuration location like `'~/.config'`, `'~/Library/Preferences'` or `'C:/Users/<user>/AppData/Roaming'`
         Config
-        /// A global configuration location like `'/???'` or `'C:/ProgramData/???'`
+        /// A global configuration location like `'/etc/xdg'`, `'/Library/Preferences'` or `'C:/ProgramData'`
         GlobalConfig
     }
 
@@ -92,24 +94,83 @@ package System {
          * Returns an array of each path that matches the given `type`. The `type`
          * parameter must be a value from {System.StandardPath}.
          */
-        const def getStandardPaths(const self, %type) {
-            return System.FileSystem.g_lib.call('mint_fs_get_paths', type)
+        const def getStandardPaths(const self, type: System.StandardPath) {
+            switch type {
+            case is System.StandardPath.Root:
+                return System.FileSystem.g_lib.call('mint_fs_get_root_paths')
+            case is System.StandardPath.Home:
+                return System.FileSystem.g_lib.call('mint_fs_get_home_paths')
+            case is System.StandardPath.Desktop:
+                return System.FileSystem.g_lib.call('mint_fs_get_desktop_paths')
+            case is System.StandardPath.Documents:
+                return System.FileSystem.g_lib.call('mint_fs_get_documents_paths')
+            case is System.StandardPath.Musics:
+                return System.FileSystem.g_lib.call('mint_fs_get_musics_paths')
+            case is System.StandardPath.Movies:
+                return System.FileSystem.g_lib.call('mint_fs_get_movies_paths')
+            case is System.StandardPath.Pictures:
+                return System.FileSystem.g_lib.call('mint_fs_get_pictures_paths')
+            case is System.StandardPath.Download:
+                return System.FileSystem.g_lib.call('mint_fs_get_download_paths')
+            case is System.StandardPath.Applications:
+                return System.FileSystem.g_lib.call('mint_fs_get_applications_paths')
+            case is System.StandardPath.Temporary:
+                return System.FileSystem.g_lib.call('mint_fs_get_temporary_paths')
+            case is System.StandardPath.Fonts:
+                return System.FileSystem.g_lib.call('mint_fs_get_fonts_paths')
+            case is System.StandardPath.Cache:
+                return System.FileSystem.g_lib.call('mint_fs_get_cache_paths')
+            case is System.StandardPath.GlobalCache:
+                return System.FileSystem.g_lib.call('mint_fs_get_global_cache_paths')
+            case is System.StandardPath.Data:
+                return System.FileSystem.g_lib.call('mint_fs_get_data_paths')
+            case is System.StandardPath.LocalData:
+                return System.FileSystem.g_lib.call('mint_fs_get_local_data_paths')
+            case is System.StandardPath.GlobalData:
+                return System.FileSystem.g_lib.call('mint_fs_get_global_data_paths')
+            case is System.StandardPath.Config:
+                return System.FileSystem.g_lib.call('mint_fs_get_config_paths')
+            case is System.StandardPath.GlobalConfig:
+                return System.FileSystem.g_lib.call('mint_fs_get_global_config_paths')
+            default:
+                raise Exception.ValueError('type must be a System.StandardPath value', type)
+            }
         }
 
         /**
          * Returns the most significant path that matches the given `type`. The
          * `type` parameter must be a value from {System.StandardPath}.
          */
-        const def getStandardPath(const self, %type) {
-            return System.FileSystem.g_lib.call('mint_fs_get_path', type)
+        const def getStandardPath(const self, type: System.StandardPath) {
+            let paths = self.getStandardPaths(type)
+            if not paths.isEmpty() {
+                return paths[0]
+            }
+            return none
         }
 
         /**
          * Returns the most significant `path` with a root that matches the given
          * `type`. The `type` parameter must be a value from {System.StandardPath}.
          */
-        const def getStandardPath(const self, %type, path) {
-            return System.FileSystem.g_lib.call('mint_fs_get_path', type, path)
+        const def getStandardPath(const self, type: System.StandardPath, path) {
+            let paths = System.FileSystem.g_lib.call('mint_fs_get_path_candidates', self.getStandardPaths(type), path)
+            if not paths.isEmpty() {
+                return paths[0]
+            }
+            return none
+        }
+
+        /**
+         * Returns true if the given `path` exists in the file system, false
+         * otherwise.
+         */
+        - const def pathExists(const self, path) {
+            let (errno, exists) = System.FileSystem.g_lib.call('mint_file_exists', path)
+            if errno {
+                raise Exception.SystemError(errno, self)
+            }
+            return exists
         }
 
         /**
@@ -117,8 +178,15 @@ package System {
          * given `type`. The `type` parameter must be a value from
          * {System.StandardPath}.
          */
-        const def findStandardPaths(const self, %type, path) {
-            return System.FileSystem.g_lib.call('mint_fs_find_paths', type, path)
+        const def findStandardPaths(const self, type: System.StandardPath, path) {
+            let candidates = System.FileSystem.g_lib.call('mint_fs_get_path_candidates', self.getStandardPaths(type), path)
+            var paths = []
+            for let candidate in candidates {
+                if self.pathExists(candidate) {
+                    paths.push(candidate)
+                }
+            }
+            return paths
         }
 
         /**
@@ -126,8 +194,14 @@ package System {
          * the given `type`. The `type` parameter must be a value from
          * {System.StandardPath}.
          */
-        const def findStandardPath(const self, %type, path) {
-            return System.FileSystem.g_lib.call('mint_fs_find_path', type, path)
+        const def findStandardPath(const self, type: System.StandardPath, path) {
+             let candidates = System.FileSystem.g_lib.call('mint_fs_get_path_candidates', self.getStandardPaths(type), path)
+             for let candidate in candidates {
+                 if self.pathExists(candidate) {
+                     return candidate
+                 }
+            }
+            return none
         }
 
         /// Global library handle.

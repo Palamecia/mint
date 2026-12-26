@@ -45,7 +45,7 @@ load mint.range
 load minter.workspace
 load minter.config
 
-@enum LspTextDocumentSyncKind {
+@enum LspTextDocumentSyncKind : number {
 	None = 0
 	Full = 1
 	Incremental = 2

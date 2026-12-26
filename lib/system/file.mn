@@ -47,7 +47,7 @@ package System {
 		 * permissions and ownership of a file. The values may be OR-ed together to
 		 * test multiple permissions and ownership values.
 		 */
-		enum Permission {
+		enum Permission : number {
 			/// The file is readable by the owner of the file.
 			ReadOwner	= 0x4000
 			/// The file is writable by the owner of the file.

@@ -555,11 +555,19 @@ member_class_rule:
 	};
 
 member_enum_rule:
-	enum_token symbol_token {
+	enum_token symbol_token enum_underlying_type_rule {
+		context.start_enum_description($2, Reference::global | Reference::const_address | Reference::const_value,
+		    context.retrieve_type_annotation());
+	}
+	| enum_token symbol_token {
 		context.start_enum_description($2, Reference::global | Reference::const_address | Reference::const_value);
 	}
 	| member_storage_modifier_rule enum_token symbol_token {
 		context.start_enum_description($3, Reference::global | Reference::const_address | Reference::const_value | context.retrieve_modifiers());
+	}
+	| member_storage_modifier_rule enum_token symbol_token enum_underlying_type_rule {
+		context.start_enum_description($3, Reference::global | Reference::const_address | Reference::const_value | context.retrieve_modifiers(),
+		    context.retrieve_type_annotation());
 	};
 
 member_access_modifier_rule:
@@ -857,12 +865,23 @@ operator_desc_rule:
 	};
 
 enum_rule:
-    enum_modifier_rule enum_token symbol_token {
+    enum_modifier_rule enum_token symbol_token enum_underlying_type_rule {
+		context.start_enum_description($3, Reference::const_address | Reference::const_value | context.retrieve_modifiers(),
+		    context.retrieve_type_annotation());
+	}
+	| enum_modifier_rule enum_token symbol_token {
 		context.start_enum_description($3, Reference::const_address | Reference::const_value | context.retrieve_modifiers());
+	}
+	| enum_token symbol_token enum_underlying_type_rule {
+		context.start_enum_description($2, Reference::const_address | Reference::const_value,
+		    context.retrieve_type_annotation());
 	}
 	| enum_token symbol_token {
 		context.start_enum_description($2, Reference::const_address | Reference::const_value);
 	};
+
+enum_underlying_type_rule:
+	colon_token type_annotation_rule;
 
 enum_block_rule:
     open_brace_token enum_list_rule close_brace_token;
@@ -873,16 +892,20 @@ enum_list_rule:
 
 enum_item_rule:
     symbol_token equal_token number_token {
-		constexpr auto flags = Reference::const_value | Reference::const_address | Reference::global;
-		context.create_attribute($1, PrimitiveTypeKind::number, flags,
+		context.create_enum_attribute($1,
 		    context.compiler().make_data($3, Compiler::DataHint::data_number_hint));
 		context.set_current_enum_value(std::stoi($3));
 	}
+	| symbol_token equal_token string_token {
+		context.create_enum_attribute($1,
+		    context.compiler().make_data($3, Compiler::DataHint::data_string_hint));
+	}
+	| symbol_token equal_token constant_token {
+		context.create_enum_attribute($1,
+		    context.compiler().make_data($3, Compiler::DataHint::data_unknown_hint));
+	}
 	| symbol_token {
-		constexpr auto flags = Reference::const_value | Reference::const_address | Reference::global;
-		context.create_attribute($1, PrimitiveTypeKind::number, flags,
-		    context.compiler().make_data(std::to_string(context.next_enum_value()),
-			Compiler::DataHint::data_number_hint));
+		context.create_enum_attribute($1);
 	}
 	| line_end_token {
 		context.commit_line();

@@ -30,7 +30,7 @@ load mint.stacktrace
 /**
  * This enum provides standard values to use with the `exit` keyword.
  */
-@enum ExitStatus {
+@enum ExitStatus : number {
     /// Successful execution of the script.
     Success = 0
     /// Unsuccessful execution of the script.

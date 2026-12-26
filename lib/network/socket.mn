@@ -35,7 +35,7 @@ package Network {
 	 * This enum describes the options of a socket. The effective value of the option code can depend on the current
 	 * system.
 	 */
-	@enum SocketOption {
+	@enum SocketOption : number? {
 		/// Permit sending of broadcast datagrams (boolean).
 		BROADCAST
 		/// Enable debug tracing (boolean).
@@ -549,7 +549,7 @@ package Network {
 		 *
 		 * Implementations may override {@see onState} to react to state transitions.
 		 */
-		~ const def setState(self, %state) {
+		~ const def setState(self, state) {
 			if self.state != state {
 				self.onState(state)
 				self.state = state
@@ -569,7 +569,7 @@ package Network {
 		 * > Calling {@see setState} from within this method may cause an
 		 * > infinite recursion and should generally be avoided.
 		 */
-		var def onState(self, %state) {}
+		var def onState(self, state) {}
 
 		/// Global library handle.
 		- @const g_lib: library = lib('libmint-network')
@@ -581,7 +581,7 @@ package Network {
 		- final handle = none
 
 		/// Internal socket's state.
-		- final %state = null
+		- final state = null
 
 		/// Internal non blocking state.
 		- final nonBlocking = none
@@ -742,7 +742,7 @@ package Network {
 		 *
 		 * Implementations may override {@see onState} to react to state transitions.
 		 */
-		~ const def setState(self, %state) {
+		~ const def setState(self, state) {
 			self.socket.setState(state)
 		}
 

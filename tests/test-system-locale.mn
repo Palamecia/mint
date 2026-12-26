@@ -1,0 +1,97 @@
+load test.case
+load system.date
+load system.locale
+
+@class LocaleTest : Test.Case {
+	const def testWeekDayValues(self) {
+		self.expectEqual(System.WeekDay.Sunday, 0)
+		self.expectEqual(System.WeekDay.Monday, 1)
+		self.expectEqual(System.WeekDay.Tuesday, 2)
+		self.expectEqual(System.WeekDay.Wednesday, 3)
+		self.expectEqual(System.WeekDay.Thursday, 4)
+		self.expectEqual(System.WeekDay.Friday, 5)
+		self.expectEqual(System.WeekDay.Saturday, 6)
+	}
+
+	const def testMonthValues(self) {
+		self.expectEqual(System.Month.January, 1)
+		self.expectEqual(System.Month.February, 2)
+		self.expectEqual(System.Month.March, 3)
+		self.expectEqual(System.Month.April, 4)
+		self.expectEqual(System.Month.May, 5)
+		self.expectEqual(System.Month.June, 6)
+		self.expectEqual(System.Month.July, 7)
+		self.expectEqual(System.Month.August, 8)
+		self.expectEqual(System.Month.September, 9)
+		self.expectEqual(System.Month.October, 10)
+		self.expectEqual(System.Month.November, 11)
+		self.expectEqual(System.Month.December, 12)
+	}
+
+	const def testFormatEnumsAreSingletons(self) {
+		self.expectEqual(System.DateFormat.isTriviallyCopyable(), false)
+		self.expectIsSame(System.DateFormat.Short, System.DateFormat.Short)
+		self.expectIsNotSame(System.DateFormat.Short, System.DateFormat.Long)
+		self.expectEqual(System.DateType.isTriviallyCopyable(), false)
+		self.expectIsSame(System.DateType.DateAndTime, System.DateType.DateAndTime)
+		self.expectIsNotSame(System.DateType.DateOnly, System.DateType.TimeOnly)
+	}
+
+	const def testLocaleConstructionAndComparison(self) {
+		let locale = System.Locale('C')
+		self.expectEqual(locale.getName(), 'C')
+		self.expectEqual(locale, System.Locale('C'))
+		self.expectEqual(locale != System.Locale('C'), false)
+		self.expectIsSame(locale.toLocale(), locale)
+
+		let converted = 'C'.toLocale()
+		self.expectEqual(typeof converted, 'System.Locale')
+		self.expectEqual(converted.getName(), 'C')
+
+		try {
+			System.Locale('mint_invalid_locale_name')
+			self.fail()
+		} catch error {
+			self.expectEqual(typeof error, 'Exception.SystemError')
+		}
+	}
+
+	const def testLocaleListAndCurrentLocale(self) {
+		let locales = System.Locale.list()
+		self.expectEqual(locales.isEmpty(), false)
+
+		let locale = System.Locale.current()
+		self.expectEqual(typeof locale, 'System.Locale')
+		self.expectEqual(typeof locale.dayName(System.WeekDay.Sunday), 'string')
+		self.expectEqual(typeof locale.dayName(System.WeekDay.Monday, System.DateFormat.Short), 'string')
+		self.expectEqual(typeof locale.monthName(System.Month.January), 'string')
+		self.expectEqual(typeof locale.monthName(System.Month.December, System.DateFormat.Short), 'string')
+		self.expectEqual(typeof locale.amName(), 'string')
+		self.expectEqual(typeof locale.pmName(), 'string')
+		self.expectEqual(typeof locale.decimalPoint(), 'string')
+		self.expectEqual(typeof locale.thousandsSeparator(), 'string')
+		self.expectEqual(typeof locale.dateFormat(), 'string')
+		self.expectEqual(typeof locale.dateFormat(System.DateType.DateAndTime), 'string')
+		self.expectEqual(typeof locale.dateFormat(System.DateType.DateOnly), 'string')
+		self.expectEqual(typeof locale.dateFormat(System.DateType.TimeOnly), 'string')
+	}
+
+	const def testDateFormattingWithLocale(self) {
+		let locale = System.Locale.current()
+		let date = System.Date('2024-01-07T12:34:56Z')
+
+		self.expectEqual(date.toString('%a', locale),
+			locale.dayName(date.getWeekDay(), System.DateFormat.Short))
+		self.expectEqual(date.toString('%A', locale), locale.dayName(date.getWeekDay()))
+		self.expectEqual(date.toString('%b', locale),
+			locale.monthName(date.getMonth(), System.DateFormat.Short))
+		self.expectEqual(date.toString('%B', locale), locale.monthName(date.getMonth()))
+
+		let dateOnlyFormat = locale.dateFormat(System.DateType.DateOnly)
+		let timeOnlyFormat = locale.dateFormat(System.DateType.TimeOnly)
+		let dateAndTimeFormat = locale.dateFormat(System.DateType.DateAndTime)
+		self.expectEqual(date.toString('%x', locale), date.toString(dateOnlyFormat, locale))
+		self.expectEqual(date.toString('%X', locale), date.toString(timeOnlyFormat, locale))
+		self.expectEqual(date.toString(locale), date.toString(dateAndTimeFormat, locale))
+	}
+}

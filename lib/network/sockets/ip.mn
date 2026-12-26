@@ -35,7 +35,7 @@ package Network {
 	 * This enum describes the options of an IP v4 socket. The effective
 	 * value of the option code can depend on the current system.
 	 */
-	@enum IpV4SocketOption {
+	@enum IpV4SocketOption : number? {
 		/// IP header included with data (boolean).
 		HDRINCL
 		/// IP header options (number).
@@ -270,7 +270,7 @@ package Network {
 	 * This enum describes the options of an IP v6 socket. The effective
 	 * value of the option code can depend on the current system.
 	 */
-	@enum IpV6SocketOption {
+	@enum IpV6SocketOption : number? {
 		/// Offset of checksum field for raw sockets (number).
 		CHECKSUM
 		/// Drop instead of fragment large packets (boolean).
@@ -407,7 +407,7 @@ package Network {
 	 * This enum describes the options of an IP socket. The effective
 	 * value of the option code can depend on the current system.
 	 */
-	@enum IpSocketOption {
+	@enum IpSocketOption : number? {
 		/// Join multicast group.
 		MCAST_JOIN_GROUP
 		/// Leave multicast group.

@@ -82,4 +82,27 @@ load mint.coroutine
 		self.expectEqual(typeof f, 'number')
 		self.expectEqual(f, 42)
 	}
+
+	const def testFutureStates(self) {
+		var completed = false
+		var fulfilled = false
+		var result = none
+		let onFulfilled = def [completed, fulfilled, result] (value) {
+			fulfilled = true
+			result = value
+			completed = true
+		}
+		let onRejected = def [completed, result] (error) {
+			result = error
+			completed = true
+		}
+		System.Future(def {
+			return 42
+		}).then(onFulfilled, onRejected)
+		while not completed {
+			System.wait()
+		}
+		self.expectEqual(fulfilled, true)
+		self.expectEqual(result, 42)
+	}
 }

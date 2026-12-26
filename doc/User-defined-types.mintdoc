@@ -12,7 +12,7 @@ Once defined, these types can be used like other [[built-in types|Built-in-types
 
 ## Enumerations
 
-Enumerations are the simplest type definitions, providing only a list of [[global constant values|Modifiers#access-modifiers]].
+Enumerations define a list of global constants. Without an underlying type, each member is a unique, non-copyable instance of the enumeration type.
 
 The definition of an enumeration is introduced by the `enum` keyword followed by a name corresponding to the type name. The definition opens a block of constant definitions.
 
@@ -21,15 +21,42 @@ enum MyEnum {
 }
 ```
 
-Constants are defined within the block using a list of [[symbol names|Variables]]. The `=` operator can follow the name to set the value of the constant. The value must be a [[number|Built-in-types-number]]. If no value is given, a value is automatically set by adding one to the previous value inserted. If no previous value was inserted, `0` is used.
+Members are defined using a list of [[symbol names|Variables]]. An underlying type can be specified as `number`, `string`, `boolean`, or `none`, or as a union of these types. Enum members with an underlying type normally require an explicit value matching one of the underlying types. If the underlying type includes `number`, members without an explicit value receive successive numeric values starting at `0`; an explicit numeric value sets the next value in the sequence. Without an underlying type, members must not have values and each member is a non-copyable instance of the enum type.
 
 ```mn
 enum MyEnum {
+    first
+    second
+}
+
+enum NumberEnum : number {
     first       // gives 0
     second = 5  // gives 5
     third       // gives 6
 }
+
+enum TextEnum : string {
+    hello = "Hello"
+}
+
+enum OptionalNumberEnum : number? {
+    zero               // gives 0
+    one                // gives 1
+    missing = none
+    five = 5
+    six                // gives 6
+}
+
+enum MixedEnum : number | string | boolean | none {
+    zero               // gives 0
+    text = "text"
+    enabled = true
+    missing = none
+    one                // gives 1
+}
 ```
+
+When `number` is included in a union, implicit values use the numeric sequence even if other members use another underlying type. For example, `number | string | none` allows implicit numeric values alongside explicitly assigned strings and `none` values. If `number` is not included, every member must specify a value, including members whose value is `none`.
 
 > [!TIP]
 > The `is` [[operator|Arithmetic-operations#comparison-operators]] can be used to check if the value of a variable is a constant of an enumeration.

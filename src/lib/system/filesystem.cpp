@@ -27,164 +27,312 @@
 #include "mint/system/filesystem.h"
 
 #include <filesystem>
-#include <cstdint>
+#include <initializer_list>
 #include <ranges>
 #include <string>
-#include <type_traits>
-#include <vector>
 
 namespace {
 
-enum class StandardPath : std::uint8_t {
-	root,
-	home,
-	desktop,
-	documents,
-	musics,
-	movies,
-	pictures,
-	download,
-	applications,
-	temporary,
-	fonts,
-	cache,
-	global_cache,
-	data,
-	local_data,
-	global_data,
-	config,
-	global_config,
-};
-
-StandardPath to_standard_path(mint::Cursor& cursor, const mint::Reference& value) {
-	return static_cast<StandardPath>(mint::to_integer<std::underlying_type_t<StandardPath>>(cursor, value));
+mint::Reference create_path_array(mint::Cursor& cursor, std::initializer_list<std::filesystem::path> paths) {
+	return mint::create_array(cursor.program(),
+	    {std::from_range, std::views::transform(paths, [&cursor](const std::filesystem::path& path) {
+		     return mint::create_string(cursor.program(), path.generic_string());
+	     })});
 }
 
-std::vector<std::filesystem::path> standard_paths(StandardPath type) {
-	switch (type) {
-	case StandardPath::root:
-		return {mint::FileSystem::root_path()};
-	case StandardPath::home:
-		return {mint::FileSystem::home_path()};
-	case StandardPath::desktop:
-		return {mint::FileSystem::home_path() / "Desktop"};
-	case StandardPath::documents:
-		return {mint::FileSystem::home_path() / "Documents"};
-	case StandardPath::musics:
-		return {mint::FileSystem::home_path() / "Musics"};
-	case StandardPath::movies:
-		return {mint::FileSystem::home_path() / "Movies"};
-	case StandardPath::pictures:
-		return {mint::FileSystem::home_path() / "Pictures"};
-	case StandardPath::download:
-		return {mint::FileSystem::home_path() / "Downloads"};
-	case StandardPath::applications:
-#ifdef MINT_OS_UNIX
-		return {
-		    "/usr/bin",
-		    "/bin",
-		    "/usr/sbin"
-		    "/usr/local/bin",
-		};
-#elifdef MINT_OS_WINDOWS
-		return {
-		    mint::FileSystem::root_path() / "Program Files",
-		    mint::FileSystem::root_path() / "Program Files (x86)",
-		};
+mint::Reference mint_fs_get_root_paths(mint::Cursor& cursor) {
+	return create_path_array(cursor, {mint::FileSystem::root_path()});
+}
+
+mint::Reference mint_fs_get_home_paths(mint::Cursor& cursor) {
+	return create_path_array(cursor, {mint::FileSystem::home_path()});
+}
+
+mint::Reference mint_fs_get_desktop_paths(mint::Cursor& cursor) {
+	return create_path_array(cursor, {mint::FileSystem::home_path() / "Desktop"});
+}
+
+mint::Reference mint_fs_get_documents_paths(mint::Cursor& cursor) {
+	return create_path_array(cursor, {mint::FileSystem::home_path() / "Documents"});
+}
+
+mint::Reference mint_fs_get_musics_paths(mint::Cursor& cursor) {
+#ifdef MINT_OS_WINDOWS
+	return create_path_array(cursor, {
+	                                     mint::FileSystem::home_path() / "Music",
+	                                     mint::FileSystem::home_path() / "Musics",
+	                                 });
 #elifdef MINT_OS_MAC
-		return {};
+	return create_path_array(cursor, {
+	                                     mint::FileSystem::home_path() / "Music",
+	                                     mint::FileSystem::home_path() / "Musics",
+	                                 });
+#elifdef MINT_OS_LINUX
+	return create_path_array(cursor, {
+	                                     mint::FileSystem::home_path() / "Music",
+	                                     mint::FileSystem::home_path() / "Musics",
+	                                 });
+#elifdef MINT_OS_FREE_BSD
+	return create_path_array(cursor, {
+	                                     mint::FileSystem::home_path() / "Music",
+	                                     mint::FileSystem::home_path() / "Musics",
+	                                 });
 #else
-		return {};
+	return create_path_array(cursor, {mint::FileSystem::home_path() / "Musics"});
 #endif
-	case StandardPath::temporary:
-#ifdef MINT_OS_UNIX
-		return {"/tmp"};
-#elifdef MINT_OS_WINDOWS
-		return {
-		    mint::FileSystem::home_path() / "AppData" / "Local" / "Temp",
-		    mint::FileSystem::root_path() / "Windows" / "Temp",
-		};
+}
+
+mint::Reference mint_fs_get_movies_paths(mint::Cursor& cursor) {
+#ifdef MINT_OS_WINDOWS
+	return create_path_array(cursor, {
+	                                     mint::FileSystem::home_path() / "Videos",
+	                                     mint::FileSystem::home_path() / "Movies",
+	                                 });
 #elifdef MINT_OS_MAC
-		return {};
+	return create_path_array(cursor, {mint::FileSystem::home_path() / "Movies"});
+#elifdef MINT_OS_LINUX
+	return create_path_array(cursor, {
+	                                     mint::FileSystem::home_path() / "Videos",
+	                                     mint::FileSystem::home_path() / "Movies",
+	                                 });
+#elifdef MINT_OS_FREE_BSD
+	return create_path_array(cursor, {
+	                                     mint::FileSystem::home_path() / "Videos",
+	                                     mint::FileSystem::home_path() / "Movies",
+	                                 });
 #else
-		return {};
+	return create_path_array(cursor, {mint::FileSystem::home_path() / "Movies"});
 #endif
-	case StandardPath::fonts:
-		return {};
-	case StandardPath::cache:
-		return {};
-	case StandardPath::global_cache:
-		return {};
-	case StandardPath::data:
-		return {};
-	case StandardPath::local_data:
-		return {};
-	case StandardPath::global_data:
-		return {};
-	case StandardPath::config:
-		return {};
-	case StandardPath::global_config:
-		return {};
-	}
-	return {};
-};
+}
+
+mint::Reference mint_fs_get_pictures_paths(mint::Cursor& cursor) {
+	return create_path_array(cursor, {mint::FileSystem::home_path() / "Pictures"});
+}
+
+mint::Reference mint_fs_get_download_paths(mint::Cursor& cursor) {
+	return create_path_array(cursor, {mint::FileSystem::home_path() / "Downloads"});
+}
+
+mint::Reference mint_fs_get_applications_paths(mint::Cursor& cursor) {
+#ifdef MINT_OS_WINDOWS
+	return create_path_array(cursor, {
+	                                     mint::FileSystem::home_path() / "AppData" / "Local" / "Programs",
+	                                     mint::FileSystem::root_path() / "Program Files",
+	                                     mint::FileSystem::root_path() / "Program Files (x86)",
+	                                 });
+#elifdef MINT_OS_LINUX
+	return create_path_array(cursor, {
+	                                     "/usr/local/bin",
+	                                     "/usr/bin",
+	                                     "/bin",
+	                                     "/usr/local/sbin",
+	                                     "/usr/sbin",
+	                                     "/sbin",
+	                                 });
+#elifdef MINT_OS_MAC
+	return create_path_array(cursor, {
+	                                     mint::FileSystem::home_path() / "Applications",
+	                                     "/Applications",
+	                                     "/System/Applications",
+	                                 });
+#elifdef MINT_OS_FREE_BSD
+	return create_path_array(cursor, {
+	                                     "/usr/local/bin",
+	                                     "/usr/bin",
+	                                     "/usr/local/sbin",
+	                                     "/usr/sbin",
+	                                 });
+#else
+	return create_path_array(cursor, {"/usr/local/bin", "/usr/bin", "/bin"});
+#endif
+}
+
+mint::Reference mint_fs_get_temporary_paths(mint::Cursor& cursor) {
+#ifdef MINT_OS_WINDOWS
+	return create_path_array(cursor, {
+	                                     mint::FileSystem::home_path() / "AppData" / "Local" / "Temp",
+	                                     mint::FileSystem::root_path() / "Windows" / "Temp",
+	                                 });
+#elifdef MINT_OS_MAC
+	return create_path_array(cursor, {"/tmp"});
+#elifdef MINT_OS_LINUX
+	return create_path_array(cursor, {"/tmp"});
+#elifdef MINT_OS_FREE_BSD
+	return create_path_array(cursor, {"/tmp"});
+#else
+	return create_path_array(cursor, {"/tmp"});
+#endif
+}
+
+mint::Reference mint_fs_get_fonts_paths(mint::Cursor& cursor) {
+#ifdef MINT_OS_WINDOWS
+	return create_path_array(cursor,
+	    {
+	        mint::FileSystem::home_path() / "AppData" / "Local" / "Microsoft" / "Windows" / "Fonts",
+	        mint::FileSystem::root_path() / "Windows" / "Fonts",
+	    });
+#elifdef MINT_OS_MAC
+	return create_path_array(cursor, {
+	                                     mint::FileSystem::home_path() / "Library" / "Fonts",
+	                                     "/Library/Fonts",
+	                                     "/System/Library/Fonts",
+	                                 });
+#elifdef MINT_OS_LINUX
+	return create_path_array(cursor, {
+	                                     mint::FileSystem::home_path() / ".local" / "share" / "fonts",
+	                                     "/usr/local/share/fonts",
+	                                     "/usr/share/fonts",
+	                                 });
+#elifdef MINT_OS_FREE_BSD
+	return create_path_array(cursor, {
+	                                     mint::FileSystem::home_path() / ".local" / "share" / "fonts",
+	                                     "/usr/local/share/fonts",
+	                                     "/usr/share/fonts",
+	                                 });
+#else
+	return create_path_array(cursor, {"/usr/local/share/fonts", "/usr/share/fonts"});
+#endif
+}
+
+mint::Reference mint_fs_get_cache_paths(mint::Cursor& cursor) {
+#ifdef MINT_OS_WINDOWS
+	return create_path_array(cursor, {mint::FileSystem::home_path() / "AppData" / "Local" / "Cache"});
+#elifdef MINT_OS_MAC
+	return create_path_array(cursor, {mint::FileSystem::home_path() / "Library" / "Caches"});
+#elifdef MINT_OS_LINUX
+	return create_path_array(cursor, {mint::FileSystem::home_path() / ".cache"});
+#elifdef MINT_OS_FREE_BSD
+	return create_path_array(cursor, {mint::FileSystem::home_path() / ".cache"});
+#else
+	return create_path_array(cursor, {mint::FileSystem::home_path() / ".cache"});
+#endif
+}
+
+mint::Reference mint_fs_get_global_cache_paths(mint::Cursor& cursor) {
+#ifdef MINT_OS_WINDOWS
+	return create_path_array(cursor, {mint::FileSystem::root_path() / "ProgramData" / "Cache"});
+#elifdef MINT_OS_MAC
+	return create_path_array(cursor, {"/Library/Caches"});
+#elifdef MINT_OS_LINUX
+	return create_path_array(cursor, {"/var/cache"});
+#elifdef MINT_OS_FREE_BSD
+	return create_path_array(cursor, {"/var/cache"});
+#else
+	return create_path_array(cursor, {"/var/cache"});
+#endif
+}
+
+mint::Reference mint_fs_get_data_paths(mint::Cursor& cursor) {
+#ifdef MINT_OS_WINDOWS
+	return create_path_array(cursor, {mint::FileSystem::home_path() / "AppData" / "Roaming"});
+#elifdef MINT_OS_MAC
+	return create_path_array(cursor, {mint::FileSystem::home_path() / "Library" / "Application Support"});
+#elifdef MINT_OS_LINUX
+	return create_path_array(cursor, {mint::FileSystem::home_path() / ".local" / "share"});
+#elifdef MINT_OS_FREE_BSD
+	return create_path_array(cursor, {mint::FileSystem::home_path() / ".local" / "share"});
+#else
+	return create_path_array(cursor, {mint::FileSystem::home_path() / ".local" / "share"});
+#endif
+}
+
+mint::Reference mint_fs_get_local_data_paths(mint::Cursor& cursor) {
+#ifdef MINT_OS_WINDOWS
+	return create_path_array(cursor, {mint::FileSystem::home_path() / "AppData" / "Local"});
+#elifdef MINT_OS_MAC
+	return create_path_array(cursor, {mint::FileSystem::home_path() / "Library" / "Application Support"});
+#elifdef MINT_OS_LINUX
+	return create_path_array(cursor, {mint::FileSystem::home_path() / ".local" / "share"});
+#elifdef MINT_OS_FREE_BSD
+	return create_path_array(cursor, {mint::FileSystem::home_path() / ".local" / "share"});
+#else
+	return create_path_array(cursor, {mint::FileSystem::home_path() / ".local" / "share"});
+#endif
+}
+
+mint::Reference mint_fs_get_global_data_paths(mint::Cursor& cursor) {
+#ifdef MINT_OS_WINDOWS
+	return create_path_array(cursor, {mint::FileSystem::root_path() / "ProgramData"});
+#elifdef MINT_OS_MAC
+	return create_path_array(cursor, {
+	                                     "/Library/Application Support",
+	                                     "/System/Library/Application Support",
+	                                 });
+#elifdef MINT_OS_LINUX
+	return create_path_array(cursor, {"/usr/local/share", "/usr/share"});
+#elifdef MINT_OS_FREE_BSD
+	return create_path_array(cursor, {"/usr/local/share", "/usr/share"});
+#else
+	return create_path_array(cursor, {"/usr/local/share", "/usr/share"});
+#endif
+}
+
+mint::Reference mint_fs_get_config_paths(mint::Cursor& cursor) {
+#ifdef MINT_OS_WINDOWS
+	return create_path_array(cursor, {mint::FileSystem::home_path() / "AppData" / "Roaming"});
+#elifdef MINT_OS_MAC
+	return create_path_array(cursor, {mint::FileSystem::home_path() / "Library" / "Preferences"});
+#elifdef MINT_OS_LINUX
+	return create_path_array(cursor, {mint::FileSystem::home_path() / ".config"});
+#elifdef MINT_OS_FREE_BSD
+	return create_path_array(cursor, {mint::FileSystem::home_path() / ".config"});
+#else
+	return create_path_array(cursor, {mint::FileSystem::home_path() / ".config"});
+#endif
+}
+
+mint::Reference mint_fs_get_global_config_paths(mint::Cursor& cursor) {
+#ifdef MINT_OS_WINDOWS
+	return create_path_array(cursor, {mint::FileSystem::root_path() / "ProgramData"});
+#elifdef MINT_OS_MAC
+	return create_path_array(cursor, {
+	                                     "/Library/Preferences",
+	                                     "/System/Library/Preferences",
+	                                 });
+#elifdef MINT_OS_LINUX
+	return create_path_array(cursor, {"/etc/xdg", "/etc"});
+#elifdef MINT_OS_FREE_BSD
+	return create_path_array(cursor, {"/usr/local/etc", "/etc/xdg", "/etc"});
+#else
+	return create_path_array(cursor, {"/etc/xdg", "/etc"});
+#endif
+}
+
+mint::Reference mint_fs_get_path_candidates(mint::Cursor& cursor, const mint::Reference& paths,
+    const mint::Reference& path) {
+	const auto roots = mint::to_array(paths);
+	return mint::create_array(cursor.program(),
+	    {std::from_range, std::views::transform(roots, //
+	                          [&cursor, path = to_string(path)](const mint::Reference& root) {
+		                          return mint::create_string(cursor.program(),
+		                              std::filesystem::weakly_canonical(std::filesystem::path(to_string(root)) / path)
+		                                  .generic_string());
+	                          })});
+}
 
 mint::Reference mint_fs_native_path_separator(mint::Cursor& cursor) {
 	return mint::create_string(cursor.program(), std::string(1, mint::FileSystem::native_path_separator()));
 }
 
-mint::Reference mint_fs_get_paths(mint::Cursor& cursor, const mint::Reference& type) {
-	return mint::create_array(cursor.program(),
-	    {std::from_range, std::views::transform(standard_paths(to_standard_path(cursor, type)),
-	                          [&cursor](const std::filesystem::path& path) {
-		                          return mint::create_string(cursor.program(), path.generic_string());
-	                          })});
-}
-
-mint::Reference mint_fs_get_path(mint::Cursor& cursor, const mint::Reference& type) {
-	if (const auto paths = standard_paths(to_standard_path(cursor, type)); !paths.empty()) {
-		return mint::create_string(cursor.program(), paths.front().generic_string());
-	}
-	return {};
-}
-
-mint::Reference mint_fs_get_path(mint::Cursor& cursor, const mint::Reference& type, const mint::Reference& path) {
-	if (const auto paths = standard_paths(to_standard_path(cursor, type)); !paths.empty()) {
-		return mint::create_string(cursor.program(),
-		    std::filesystem::weakly_canonical(paths.front() / to_string(path)).generic_string());
-	}
-	return {};
-}
-
-mint::Reference mint_fs_find_paths(mint::Cursor& cursor, const mint::Reference& type, const mint::Reference& path) {
-	return mint::create_array(cursor.program(),
-	    {std::from_range, std::views::transform(standard_paths(to_standard_path(cursor, type)), //
-	                          [path = to_string(path)](const std::filesystem::path& root) {
-		                          return std::filesystem::weakly_canonical(root / path);
-	                          })
-	                          | std::views::filter([](const std::filesystem::path& full_path) {
-		                            return std::filesystem::exists(full_path);
-	                            })
-	                          | std::views::transform([&cursor](const std::filesystem::path& full_path) {
-		                            return mint::create_string(cursor.program(), full_path.generic_string());
-	                            })});
-}
-
-mint::Reference mint_fs_find_path(mint::Cursor& cursor, const mint::Reference& type, const mint::Reference& path) {
-	for (const std::filesystem::path& root : standard_paths(to_standard_path(cursor, type))) {
-		const auto full_path = std::filesystem::weakly_canonical(root / to_string(path));
-		if (std::filesystem::exists(full_path)) {
-			return mint::create_string(cursor.program(), full_path.generic_string());
-		}
-	}
-	return {};
-}
-
 }
 
 MINT_EXPORT_FUNCTION(mint_fs_native_path_separator, 0)
-MINT_EXPORT_FUNCTION(mint_fs_get_paths, 1)
-MINT_EXPORT_FUNCTION_OVERLOAD(mint_fs_get_path, 1, mint::Cursor&, const mint::Reference&)
-MINT_EXPORT_FUNCTION_OVERLOAD(mint_fs_get_path, 2, mint::Cursor&, const mint::Reference&, const mint::Reference&)
-MINT_EXPORT_FUNCTION(mint_fs_find_paths, 2)
-MINT_EXPORT_FUNCTION(mint_fs_find_path, 2)
+MINT_EXPORT_FUNCTION(mint_fs_get_root_paths, 0)
+MINT_EXPORT_FUNCTION(mint_fs_get_home_paths, 0)
+MINT_EXPORT_FUNCTION(mint_fs_get_desktop_paths, 0)
+MINT_EXPORT_FUNCTION(mint_fs_get_documents_paths, 0)
+MINT_EXPORT_FUNCTION(mint_fs_get_musics_paths, 0)
+MINT_EXPORT_FUNCTION(mint_fs_get_movies_paths, 0)
+MINT_EXPORT_FUNCTION(mint_fs_get_pictures_paths, 0)
+MINT_EXPORT_FUNCTION(mint_fs_get_download_paths, 0)
+MINT_EXPORT_FUNCTION(mint_fs_get_applications_paths, 0)
+MINT_EXPORT_FUNCTION(mint_fs_get_temporary_paths, 0)
+MINT_EXPORT_FUNCTION(mint_fs_get_fonts_paths, 0)
+MINT_EXPORT_FUNCTION(mint_fs_get_cache_paths, 0)
+MINT_EXPORT_FUNCTION(mint_fs_get_global_cache_paths, 0)
+MINT_EXPORT_FUNCTION(mint_fs_get_data_paths, 0)
+MINT_EXPORT_FUNCTION(mint_fs_get_local_data_paths, 0)
+MINT_EXPORT_FUNCTION(mint_fs_get_global_data_paths, 0)
+MINT_EXPORT_FUNCTION(mint_fs_get_config_paths, 0)
+MINT_EXPORT_FUNCTION(mint_fs_get_global_config_paths, 0)
+MINT_EXPORT_FUNCTION(mint_fs_get_path_candidates, 2)

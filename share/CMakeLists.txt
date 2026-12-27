@@ -48,5 +48,5 @@ add_custom_target(mint_icons ALL DEPENDS ${GENERATED_PNGS} "${VSCODE_ICON}")
 
 install(
     FILES ${GENERATED_PNGS}
-    DESTINATION share/icons/mint
+    COMPONENT runtime DESTINATION ${MINT_DATA_INSTALL_DIR}/icons/mint
 )

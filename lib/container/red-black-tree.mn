@@ -81,8 +81,8 @@ package Container {
 	 * this method has no effect.
 	 */
 	const def insert(self, key) {
-		var node = Container.RedBlackTree.Node(Container.RedBlackTree.Color.Red, key)
-		if self.root is null {
+		let node: Container.RedBlackTree.Node = Container.RedBlackTree.Node(Container.RedBlackTree.Color.Red, key)
+		if self.root is none {
 			self.root = node
 		} else {
 			self.root = self.root.insert(node, self.comparator)
@@ -96,11 +96,9 @@ package Container {
 	 * `true` is returned.
 	 */
 	const def remove(self, key) {
-		if self.root {
-			if defined let node = self.root.find(key, self.comparator) {
-				self.root = node.deleteOneChild()
-				return true
-			}
+		if self.root and self.root.contains(key, self.comparator) {
+			self.root = self.root.remove(key, self.comparator)
+			return true
 		}
 		return false
 	}
@@ -111,12 +109,8 @@ package Container {
 	 * If `key` is not contained in the tree, `none` is returned instead.
 	 */
 	const def find(const self, key) {
-		var node = none
 		if self.root {
-			node = self.root.find(key, self.comparator)
-		}
-		if defined node {
-			return node.getKey()
+			return self.root.find(key, self.comparator)
 		}
 	}
 
@@ -133,7 +127,7 @@ package Container {
 	 * Returns `true` if the tree is empty; otherwise returns `false`.
 	 */
 	const def isEmpty(const self) {
-		return self.root is null
+		return self.root is none
 	}
 
 	/**
@@ -157,23 +151,23 @@ package Container {
 		}
 
 		/**
-		 * Returns the parent node of the node or `null` if the node is the root
+		 * Returns the parent node of the node or `none` if the node is the root
 		 * node.
 		 */
-		const def getParent(const self) {
+		const def getParent(const self) -> Container.RedBlackTree.Node? {
 			return self.parent
 		}
 
 		/**
-		 * Returns the parent of this node's parent or `null` if this node or his
+		 * Returns the parent of this node's parent or `none` if this node or his
 		 * parent is the root node.
 		 */
 		const def getGrandParent(const self) {
-			return self.parent ? self.parent.parent : null
+			return self.parent ? self.parent.parent : none
 		}
 
 		/**
-		 * Returns the sibling node of this node or `null` if this node has no
+		 * Returns the sibling node of this node or `none` if this node has no
 		 * sibling. The sibling node is the other child node of this node
 		 * parent.
 		 */
@@ -185,11 +179,11 @@ package Container {
 					return p.left
 				}
 			}
-			return null
+			return none
 		}
 
 		/**
-		 * Returns the uncle node of this node or `null` if this node has no
+		 * Returns the uncle node of this node or `none` if this node has no
 		 * uncle. The uncle node is the other child node of the parent node
 		 * of this node's parent.
 		 */
@@ -205,13 +199,12 @@ package Container {
 		 * return `true` if the first parameter value is less tahn the second
 		 * parameter value.
 		 * 
-		 * Returns the first node that have a match or `none` if no node was
-		 * found.
+		 * Returns the matching key or `none` if no key was found.
 		 */
 		const def find(const self, key, comparator) {
 			switch (number(comparator(self.key, key)) - number(comparator(key, self.key))) {
 			case 0:
-				return self
+				return self.key
 			case 1:
 				if self.left {
 					return self.left.find(key, comparator)
@@ -223,6 +216,48 @@ package Container {
 				}
 				break
 			}
+		}
+
+		/**
+		 * Returns whether this subtree contains `key`.
+		 */
+		const def contains(const self, key, comparator) -> boolean {
+			switch (number(comparator(self.key, key)) - number(comparator(key, self.key))) {
+			case 0:
+				return true
+			case 1:
+				return self.left and self.left.contains(key, comparator)
+			case -1:
+				return self.right and self.right.contains(key, comparator)
+			}
+			return false
+		}
+
+		/**
+		 * Removes the node matching `key` and returns the resulting tree root.
+		 */
+		const def remove(self, key, comparator) -> Container.RedBlackTree.Node? {
+			switch (number(comparator(self.key, key)) - number(comparator(key, self.key))) {
+			case 0:
+				return self.deleteNode()
+			case 1:
+				if self.left {
+					let left: Container.RedBlackTree.Node = self.left as Container.RedBlackTree.Node
+					return left.remove(key, comparator)
+				}
+				break
+			case -1:
+				if self.right {
+					let right: Container.RedBlackTree.Node = self.right as Container.RedBlackTree.Node
+					return right.remove(key, comparator)
+				}
+				break
+			}
+			var root: Container.RedBlackTree.Node = self
+			while root.parent {
+				root = root.parent as Container.RedBlackTree.Node
+			}
+			return root
 		}
 
 		/**
@@ -244,7 +279,7 @@ package Container {
 		 */
 		const def rotateLeft(self) {
 			var nnew: Container.RedBlackTree.Node = self.right as Container.RedBlackTree.Node
-			var p = self.getParent()
+			let p: Container.RedBlackTree.Node? = self.getParent()
 			
 			self.right = nnew.left
 			nnew.left = self
@@ -272,7 +307,7 @@ package Container {
 		 */
 		const def rotateRight(self) {
 			var nnew: Container.RedBlackTree.Node = self.left as Container.RedBlackTree.Node
-			var p = self.parent
+			let p: Container.RedBlackTree.Node? = self.parent
 
 			self.left = nnew.right
 			nnew.right = self
@@ -352,7 +387,7 @@ package Container {
 		 * Repaires the tree after an insertion.
 		 */
 		- final const def insertRepairTree(self) {
-			if self.parent is null {
+			if self.parent is none {
 				self.insertCase1()
 			} elif self.parent.color is Container.RedBlackTree.Color.Black {
 				self.insertCase2()
@@ -435,187 +470,223 @@ package Container {
 		}
 
 		/**
-		 * Deletes the last child of this node.
+		 * Removes this node by transplanting its in-order successor when needed,
+		 * then restores the red-black properties.
 		 */
-		const def deleteOneChild(self) {
-
-			// Precondition: self has at most one non-leaf child
-			if child = (self.right is null) ? self.left : self.right {
-				if self.parent {
-					self.replaceChild(child)
-				} else {
-					child.parent = null
-				}
-				if self.color is Container.RedBlackTree.Color.Black {
-					if child.color is Container.RedBlackTree.Color.Red {
-						child.color = Container.RedBlackTree.Color.Black
-					} else {
-						child.deleteCase1()
-					}
-				}
-				var root = child
-			} elif self.parent {
-				if self is self.parent.left {
-					self.parent.left = null
-				} else {
-					self.parent.right = null
-				}
-				var root = self.parent
-			} else {
-				return null
+		const def deleteNode(self) -> Container.RedBlackTree.Node? {
+			var removed: Container.RedBlackTree.Node = self
+			var removedWasBlack = self.color is Container.RedBlackTree.Color.Black
+			var replacement: Container.RedBlackTree.Node? = none
+			var replacementParent: Container.RedBlackTree.Node? = none
+			if self.parent {
+				replacementParent = self.parent as Container.RedBlackTree.Node
+			}
+			var replacementIsLeft: boolean = false
+			if self.parent {
+				replacementIsLeft = self is self.parent.left
 			}
 
-			// Find the new root to return.
-			while root.parent {
-				root = root.parent
+			if not self.left {
+				if self.right {
+					replacement = self.right as Container.RedBlackTree.Node
+				}
+				self.replaceNode(replacement)
+			} elif not self.right {
+				if self.left {
+					replacement = self.left as Container.RedBlackTree.Node
+				}
+				self.replaceNode(replacement)
+			} else {
+				removed = self.right as Container.RedBlackTree.Node
+				while removed.left {
+					removed = removed.left as Container.RedBlackTree.Node
+				}
+
+				removedWasBlack = removed.color is Container.RedBlackTree.Color.Black
+				if removed.right {
+					replacement = removed.right as Container.RedBlackTree.Node
+				}
+				if removed.parent is self {
+					replacementParent = removed
+					replacementIsLeft = false
+				} else {
+					replacementParent = removed.parent as Container.RedBlackTree.Node
+					replacementIsLeft = true
+					removed.replaceNode(replacement)
+					removed.right = self.right
+					self.right.parent = removed
+				}
+
+				self.replaceNode(removed)
+				removed.left = self.left
+				self.left.parent = removed
+				if self.color is Container.RedBlackTree.Color.Red {
+					removed.color = Container.RedBlackTree.Color.Red
+				} else {
+					removed.color = Container.RedBlackTree.Color.Black
+				}
+			}
+
+			if removedWasBlack {
+				if replacementParent {
+					let parent: Container.RedBlackTree.Node = replacementParent as Container.RedBlackTree.Node
+					self.repairAfterDelete(replacement, parent, replacementIsLeft)
+				} elif replacement {
+					replacement.color = Container.RedBlackTree.Color.Black
+				}
+			}
+
+			var root: Container.RedBlackTree.Node? = replacement ? replacement : replacementParent
+			if root {
+				while root.parent {
+					root = root.parent as Container.RedBlackTree.Node
+				}
 			}
 			return root
 		}
 
 		/**
-		 * Replaces this node by child.
+		 * Replaces this node in its parent with `replacement`, updating the
+		 * replacement's parent link when it is present.
 		 */
-		const def replaceChild(self, child) {
-			child.parent = self.parent
-			if self is self.parent.left {
-				self.parent.left = child
-			} else {
-				self.parent.right = child
-			}
-		}
-
-		/**
-		 * Repaires after deletion case 1: if the current node is the new root
-		 * then we are done; otherwise {@see deleteCase2} must be executed.
-		 */
-		- final const def deleteCase1(self) {
+		- final const def replaceNode(self, replacement: Container.RedBlackTree.Node?) {
 			if self.parent {
-				self.deleteCase2()
-			}
-		}
-
-		/**
-		 * Repaires after deletion case 2: the current node's sibling is **red**.
-		 * The color of the parent node and the sibling node must be reversed
-		 * and the parent must be rotated left turning the sibling into node's
-		 * grand-parent. The resulting subtree has a path short one black node so
-		 * {@see deleteCase3} must be executed.
-		 */
-		- final const def deleteCase2(self) {
-			var s = self.getSibling()
-
-			if s.color is Container.RedBlackTree.Color.Red {
-				self.parent.color = Container.RedBlackTree.Color.Red
-				s.color = Container.RedBlackTree.Color.Black
 				if self is self.parent.left {
-					self.parent.rotateLeft()
+					self.parent.left = replacement
 				} else {
-					self.parent.rotateRight()
+					self.parent.right = replacement
 				}
 			}
-			self.deleteCase3()
-		}
-
-		/**
-		 * Repaires after deletion case 3: if the parent node, sibling node and
-		 * sibling children are both **black**, the sibling color is changed into
-		 * **red** and {@see deleteCase3} is applied to parent node; otherwise
-		 * {@see deleteCase4} must be executed.
-		 */
-		- final const def deleteCase3(self) {
-			var s = self.getSibling()
-
-			if ((self.parent.color is Container.RedBlackTree.Color.Black) && (s.color is Container.RedBlackTree.Color.Black) && (s.left.color is Container.RedBlackTree.Color.Black) && (s.right.color is Container.RedBlackTree.Color.Black)) {
-				s.color = Container.RedBlackTree.Color.Red
-				self.parent.deleteCase1()
-			} else {
-				self.deleteCase4()
+			if replacement {
+				replacement.parent = self.parent
 			}
 		}
 
 		/**
-		 * Repaires after deletion case 4: if the sibling node and sibling
-		 * children are both **black** but the parent node is **red**, the
-		 * sibling node's and parent node's color must be swapped; otherwise
-		 * {@see deleteCase5} must be executed.
+		 * Restores the red-black properties after deleting a black node.
 		 */
-		- final const def deleteCase4(self) {
-			var s = self.getSibling()
+		- final const def repairAfterDelete(self, node: Container.RedBlackTree.Node?, parent: Container.RedBlackTree.Node, isLeft: boolean) {
+			if self.isRed(node) {
+				node.color = Container.RedBlackTree.Color.Black
+				return none
+			}
 
-			if ((self.parent.color is Container.RedBlackTree.Color.Red) && (s.color is Container.RedBlackTree.Color.Black) && (s.left.color is Container.RedBlackTree.Color.Black) && (s.right.color is Container.RedBlackTree.Color.Black)) {
-				s.color = Container.RedBlackTree.Color.Red
-				self.parent.color = Container.RedBlackTree.Color.Black
+			let sibling: Container.RedBlackTree.Node = self.getSiblingNode(parent, isLeft)
+			if self.isRed(sibling) {
+				sibling.color = Container.RedBlackTree.Color.Black
+				parent.color = Container.RedBlackTree.Color.Red
+				if isLeft {
+					parent.rotateLeft()
+				} else {
+					parent.rotateRight()
+				}
+				let adjustedSibling: Container.RedBlackTree.Node = self.getSiblingNode(parent, isLeft)
+				self.repairWithBlackSibling(parent, adjustedSibling, isLeft)
 			} else {
-				self.deleteCase5()
+				self.repairWithBlackSibling(parent, sibling, isLeft)
 			}
 		}
 
 		/**
-		 * Repaires after deletion case 5: if the sibling node is **black**,
-		 * the sibling node's left child is **red**, the sibling node's right
-		 * child is **black** and the current node is the left child of its parent,
-		 * the sibling node must be rotated right, so that the sibling node's
-		 * left child becomes the sibling node's parent and the current node's
-		 * new sibling. The color of the sibling node and its new parent must then
-		 * be exchanged. In any case, {@see deleteCase6} must be executed.
+		 * Returns the sibling on the side opposite to the deficient child.
+		 * A sibling must exist when repairing a valid red-black tree.
 		 */
-		- final const def deleteCase5(self) {
-			var s = self.getSibling()
+		- final const def getSiblingNode(const self, parent: Container.RedBlackTree.Node, isLeft: boolean) -> Container.RedBlackTree.Node {
+			if isLeft {
+				return parent.right as Container.RedBlackTree.Node
+			}
+			return parent.left as Container.RedBlackTree.Node
+		}
 
-			// This if statement is trivial, due to case 2 (even though case 2 changed
-			// the sibling to a sibling's child, the sibling's child can't be red, since
-			// no red parent can have a red child).
-			if s.color is Container.RedBlackTree.Color.Black {
-				// The following statements just force the red to be on the left of the
-				// left of the parent, or right of the right, so case six will rotate
-				// correctly.
-				if ((self is self.parent.left) && (s.right.color is Container.RedBlackTree.Color.Black) && (s.left.color is Container.RedBlackTree.Color.Red)) {
-					// This last test is trivial too due to cases 2-4.
-					s.color = Container.RedBlackTree.Color.Red
-					s.left.color = Container.RedBlackTree.Color.Black
-					s.rotateRight()
-				} elif ((self is self.parent.right) && (s.left.color is Container.RedBlackTree.Color.Black) && (s.right.color is Container.RedBlackTree.Color.Red)) {
-					// This last test is trivial too due to cases 2-4.
-					s.color = Container.RedBlackTree.Color.Red
-					s.right.color = Container.RedBlackTree.Color.Black
-					s.rotateLeft()
+		/**
+		 * Applies the remaining deletion cases after the sibling is black.
+		 */
+		- final const def repairWithBlackSibling(self, parent: Container.RedBlackTree.Node, sibling: Container.RedBlackTree.Node, isLeft: boolean) {
+			if self.isBlack(sibling.left) and self.isBlack(sibling.right) {
+				sibling.color = Container.RedBlackTree.Color.Red
+				if parent.color is Container.RedBlackTree.Color.Red {
+					parent.color = Container.RedBlackTree.Color.Black
+				} else {
+					if parent.parent {
+						let grandParent: Container.RedBlackTree.Node = parent.parent as Container.RedBlackTree.Node
+						self.repairAfterDelete(parent, grandParent, parent is grandParent.left)
+					}
+				}
+			} elif isLeft {
+				if self.isBlack(sibling.right) {
+					if sibling.left {
+						sibling.left.color = Container.RedBlackTree.Color.Black
+					}
+					sibling.color = Container.RedBlackTree.Color.Red
+					sibling.rotateRight()
+					let adjustedSibling: Container.RedBlackTree.Node = self.getSiblingNode(parent, true)
+					self.finishDeleteRotation(parent, adjustedSibling, true)
+				} else {
+					self.finishDeleteRotation(parent, sibling, true)
+				}
+			} else {
+				if self.isBlack(sibling.left) {
+					if sibling.right {
+						sibling.right.color = Container.RedBlackTree.Color.Black
+					}
+					sibling.color = Container.RedBlackTree.Color.Red
+					sibling.rotateLeft()
+					let adjustedSibling: Container.RedBlackTree.Node = self.getSiblingNode(parent, false)
+					self.finishDeleteRotation(parent, adjustedSibling, false)
+				} else {
+					self.finishDeleteRotation(parent, sibling, false)
 				}
 			}
-			self.deleteCase6()
 		}
 
 		/**
-		 * Repaires after deletion case 6: the sibling node is **black**, the
-		 * sibling node's right child is **red**.
-		 * 
-		 * If the current node is the left child of its parent, the parent node
-		 * must be rotated left, so that the sibling node becomes the parent of
-		 * the parent node and the sibling node's right child. The color of the
-		 * parent node and the sibling node must then be exchanged and the sibling
-		 * node's right child must be turned **black**.
-		 * 
-		 * If the current node is the right child of its parent, the parent node
-		 * must be rotated right. The color of the parent node and the sibling
-		 * node must then be exchanged and the sibling node's left child must be
-		 * turned **black**.
+		 * Completes deletion balancing by transferring the parent color and
+		 * rotating the parent toward the deficient side.
 		 */
-		- final const def deleteCase6(self) {
-			var s = self.getSibling()
-
-			s.color = self.parent.color
-			self.parent.color = Container.RedBlackTree.Color.Black
-
-			if self is self.parent.left {
-				s.right.color = Container.RedBlackTree.Color.Black
-				self.parent.rotateLeft()
+		- final const def finishDeleteRotation(self, parent: Container.RedBlackTree.Node, sibling: Container.RedBlackTree.Node, isLeft: boolean) {
+			self.copyColor(sibling, parent)
+			parent.color = Container.RedBlackTree.Color.Black
+			if isLeft {
+				if sibling.right {
+					sibling.right.color = Container.RedBlackTree.Color.Black
+				}
+				parent.rotateLeft()
 			} else {
-				s.left.color = Container.RedBlackTree.Color.Black
-				self.parent.rotateRight()
+				if sibling.left {
+					sibling.left.color = Container.RedBlackTree.Color.Black
+				}
+				parent.rotateRight()
+			}
+		}
+
+		/**
+		 * Returns whether `node` is red; a missing child is treated as black.
+		 */
+		- final const def isRed(const self, node: Container.RedBlackTree.Node?) -> boolean {
+			return node and node.color is Container.RedBlackTree.Color.Red
+		}
+
+		/**
+		 * Returns whether `node` is black; a missing child is treated as black.
+		 */
+		- final const def isBlack(const self, node: Container.RedBlackTree.Node?) -> boolean {
+			return not node or node.color is Container.RedBlackTree.Color.Black
+		}
+
+		/**
+		 * Assigns `source`'s color to `destination` without copying the
+		 * non-copyable enum value.
+		 */
+		- final const def copyColor(const self, destination: Container.RedBlackTree.Node, source: Container.RedBlackTree.Node) {
+			if source.color is Container.RedBlackTree.Color.Red {
+				destination.color = Container.RedBlackTree.Color.Red
+			} else {
+				destination.color = Container.RedBlackTree.Color.Black
 			}
 		}
 
 		/// Internal parent node.
-		- final parent = null
+		- final parent: Container.RedBlackTree.Node? = none
 
 		/// Internal left child node.
 		- final left: Container.RedBlackTree.Node? = none
@@ -634,7 +705,7 @@ package Container {
 	- final comparator = none
 
 	/// Internal root node.
-	- final root = null
+	- final root = none
 }
 
 }

@@ -1,0 +1,18 @@
+load test.case
+load container.map
+
+@class MapTest : Test.Case {
+	const def testTreeBackedMapRemovalAndUpdate(self) {
+		let map = Container.Map({4: 'four', 2: 'two', 6: 'six', 1: 'one', 3: 'three', 5: 'five', 7: 'seven'})
+		self.expectEqual(map.size(), 7)
+		self.expectEqual(map[4], 'four')
+
+		map.set(4, 'FOUR')
+		self.expectEqual(map[4], 'FOUR')
+		self.expectEqual(map.remove(4), true)
+		self.expectEqual(map.contains(4), false)
+		self.expectEqual(map.remove(8), false)
+		self.expectEqual(map.size(), 6)
+		self.expectEqual(map.keys(), [1, 2, 3, 5, 6, 7])
+	}
+}

@@ -191,8 +191,8 @@ package Container {
 	/**
 	 * Returns an `hash` containing each elements of the dictionary.
 	 */
-	const def data(const self) {
-		var data = {}
+	const def data(const self) -> hash {
+		var data: hash = {}
 		self.root.each(def [data] (item) {
 			data[item.key] = item.value
 		})

@@ -210,7 +210,7 @@ load mint.type
     }
 
     const def isLocal(self) {
-        return self.rootUriScheme in ['', 'file'] and System.File(self.rootPath).exists()
+        return self.rootUriScheme in [none, 'file'] and System.File(self.rootPath).exists()
     }
 
     /**

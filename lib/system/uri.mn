@@ -44,9 +44,18 @@ package System {
 		 * inserted in an URL string.
 		 */
 		@const def escapeString(const str) {
+			return System.Url.escape(str, /[A-Za-z0-9\-_\.~\$\+!\*'\(\),]/)
+		}
+
+		// A path keeps the characters that delimit its segments and authority
+		- @const def escapePath(const str) {
+			return System.Url.escape(str, /[A-Za-z0-9\-_\.~\$\+!\*'\(\),\/:@&=;]/)
+		}
+
+		- @const def escape(const str, const allowed) {
 			var escapedString = ''
 			for c in str {
-				if c =~ /[A-Za-z0-9$-_\.\+!\*'\(\),]/ {
+				if c =~ allowed {
 					escapedString << c
 				} else {
 					let bytes = Serializer.DataStream(c)
@@ -65,9 +74,16 @@ package System {
 		 * extracted from an URL string.
 		 */
 		@const def unescapeString(const str) {
-			var unescapedString = str
-			for (let index = unescapedString.indexOf(/%[0-9A-F]{2}/), defined index, index = unescapedString.indexOf(/%[0-9A-F]{2}/, index + 1)) {
-				unescapedString.replace(index, 3, '%c' % ('0x' + unescapedString.substring(index + 1, 2)).toNumber())
+			var unescapedString = ''
+			let index = 0
+			while index < str.size() {
+				if str[index] == '%' and index + 2 < str.size() and str.substring(index + 1, 2) =~ /^[0-9a-fA-F]{2}$/ {
+					// Consecutive bytes form the UTF-8 encoded characters
+					unescapedString << '%c' % ('0x' + str.substring(index + 1, 2)).toNumber()
+					index += 3
+				} else {
+					unescapedString << str[index++]
+				}
 			}
 			return unescapedString
 		}
@@ -114,7 +130,7 @@ package System {
 		 * Returns the path of the URL.
 		 */
 		const def getPath(const self) {
-			return System.Url.unescapeString(self.path)
+			return self.path
 		}
 
 		/**
@@ -189,10 +205,11 @@ package System {
 		 * Creates a new URL for a local file path.
 		 */
 		@const def fromFilePath(const filePath) -> System.Url {
+			let path = System.Url.escapePath(filePath.replace('\\', '/'))
 			if filePath.startsWith(/[a-zA-Z]:/) {
-				return System.Url('file:///' + System.Url.escapeString(filePath).replace('\\', '/'))
+				return System.Url('file:///' + path)
 			}
-			return System.Url('file://' + System.Url.escapeString(filePath).replace('\\', '/'))
+			return System.Url('file://' + path)
 		}
 
 		/**
@@ -229,10 +246,13 @@ package System {
 			if defined self.scheme {
 				url << self.scheme + '://'
 			}
-			url << System.Url.escapeString(self.path)
+			url << System.Url.escapePath(self.path)
 			if defined self.query {
 				url << '?' + self.params.transform(def (param) {
 					var (name, value) = param
+					if not defined value {
+						return System.Url.escapeString(name)
+					}
 					return System.Url.escapeString(name) + '=' + System.Url.escapeString(value)
 				}).toArray().join('&')
 			}
@@ -254,12 +274,16 @@ package System {
 			 */
 			@const def unescapeString(str) {
 				if defined str {
-					var unescapedString = str
-					while let match = RegexMatch(/%([0-9a-fA-F]{2})/.match(unescapedString)) {
-					    unescapedString.replace(match.position(0), match.length(0), '%c' % ('0x' + match.capturedText(1)).toNumber())
-					}
-					return unescapedString
+					return System.Url.unescapeString(str)
 				}
+			}
+
+			// Decodes a component, which is `none` when absent from the URL
+			- @const def decode(str) {
+				if defined str and not str.isEmpty() {
+					return System.Url.Parser.unescapeString(str)
+				}
+				return none
 			}
 
 			/**
@@ -268,10 +292,10 @@ package System {
 			 */
 			const def parse(self, url) {
 				if var match = RegexMatch(System.Url.Parser.ReUrl.match(url)) {
-					self.scheme = System.Url.Parser.unescapeString(match.capturedText(1))
+					self.scheme = System.Url.Parser.decode(match.capturedText(1))
 					self.parsePath(self.path = match.capturedText(2))
-					self.parseQuery(self.query = match.capturedText(3))
-					self.fragment = System.Url.Parser.unescapeString(match.capturedText(4))
+					self.parseQuery(match.capturedText(3))
+					self.fragment = System.Url.Parser.decode(match.capturedText(4))
 					return true
 				}
 				return false
@@ -281,19 +305,26 @@ package System {
 				self.path = System.Url.Parser.unescapeString(path)
 				var netloc, = path.split('/')
 				if var match = RegexMatch(System.Url.Parser.ReNetloc.match(netloc)) {
-					self.user = System.Url.Parser.unescapeString(match.capturedText(1))
-					self.password = System.Url.Parser.unescapeString(match.capturedText(2))
-					self.host = System.Url.Parser.unescapeString(match.capturedText(3))
-					self.port = System.Url.Parser.unescapeString(match.capturedText(4))
+					self.user = System.Url.Parser.decode(match.capturedText(1))
+					self.password = System.Url.Parser.decode(match.capturedText(2))
+					self.host = System.Url.Parser.decode(match.capturedText(3))
+					self.port = System.Url.Parser.decode(match.capturedText(4))
 				}
 			}
 
 			const def parseQuery(self, query) {
-				self.query = System.Url.Parser.unescapeString(query)
+				self.query = System.Url.Parser.decode(query)
 				self.params = {}
-				for var param in query.split('&') {
-					var (name, value) = param.split('=')
-					self.params[System.Url.Parser.unescapeString(name)] = System.Url.Parser.unescapeString(value)
+				if defined self.query {
+					for let param in query.split('&') {
+						// Only the first '=' separates the name from the value
+						let index = param.indexOf('=')
+						if defined index {
+							self.params[System.Url.Parser.unescapeString(param.substring(0, index))] = System.Url.Parser.unescapeString(param.substring(index + 1))
+						} else {
+							self.params[System.Url.Parser.unescapeString(param)] = none
+						}
+					}
 				}
 			}
 

@@ -1,0 +1,31 @@
+load test.case
+load system.uri
+
+@class UrlTest : Test.Case {
+	const def testAbsentComponentsAreNotWritten(self) {
+		let url = System.Url('file:///tmp/a.mn')
+		self.expectEqual(url.toString(), 'file:///tmp/a.mn')
+		self.expectNotDefined(url.getQuery())
+		self.expectNotDefined(url.getFragment())
+		self.expectEqual(System.Url('/tmp/a.mn').toString(), '/tmp/a.mn')
+	}
+
+	const def testQueryAndFragment(self) {
+		let url = System.Url('http://host/p?a=1&b=x%3Dy&flag#top')
+		self.expectEqual(url.getParams()['a'], '1')
+		self.expectEqual(url.getParams()['b'], 'x=y')
+		self.expectNotDefined(url.getParams()['flag'])
+		self.expectEqual(url.getFragment(), 'top')
+		self.expectEqual(System.Url(url.toString()).getParams()['b'], 'x=y')
+	}
+
+	const def testEscaping(self) {
+		for let path in ['/tmp/x y/a.mn', '/tmp/é€😀.mn', '/tmp/a#b?c.mn', '/tmp/100%41.mn'] {
+			let url = System.Url(System.Url.fromFilePath(path).toString())
+			self.expectEqual(url.getPath(), path)
+			self.expectEqual(url.toFile().getPath(), path)
+		}
+		self.expectEqual(System.Url.fromFilePath('/tmp/x y.mn').toString(), 'file:///tmp/x%20y.mn')
+		self.expectEqual(System.Url('file:///tmp/a%20b.mn').toString(), 'file:///tmp/a%20b.mn')
+	}
+}

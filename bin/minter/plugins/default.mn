@@ -25,6 +25,8 @@
  */
 
 load minter.plugin
+load minter.logger
+load mint.lang
 load mint.string
 load mint.lexical-handler
 load serializer.json-stream
@@ -33,7 +35,7 @@ load system.uri
 
 @class DefaultPlugin : MintLspPlugin {
 
-    @const ParserCacheVersion = 3
+    @const ParserCacheVersion = 4
 
     const def onInitialized(self, config, workspace, rootPath) {
         let rootDir = System.Dir(rootPath)
@@ -143,12 +145,41 @@ load system.uri
             if not defined moduleName {
                 continue
             }
+            let found = false
             for let (_, loadedInfo) in self.documents {
                 if self.documentMatchesModule(loadedInfo, moduleName) {
+                    self.collectLoadedDocuments(loadedInfo, documents, visited)
+                    found = true
+                }
+            }
+            if not found {
+                if let loadedInfo = self.externalDocument(moduleName) {
                     self.collectLoadedDocuments(loadedInfo, documents, visited)
                 }
             }
         }
+    }
+
+    // Indexes a module found in the Mint search paths (standard library, etc.)
+    - final const def externalDocument(self, moduleName) {
+        if moduleName in self.externalDocuments {
+            return self.externalDocuments[moduleName]
+        }
+        let documentInfo = none
+        try {
+            if let filePath = moduleName.toFilePath() {
+                let file = System.File(filePath)
+                if file.exists() and filePath.endsWith('.mn') {
+                    if let stream = Serializer.TextStream(System.open(filePath, 'r')) {
+                        documentInfo = DefaultPlugin.Parser().scanSource(filePath, moduleName, stream.read())
+                    }
+                }
+            }
+        } catch error {
+            logger.debug("Failed to index module %s: %s", moduleName, error.toString())
+        }
+        self.externalDocuments[moduleName] = documentInfo
+        return documentInfo
     }
 
     - final const def visibleDocuments(self, documentInfo) {
@@ -185,14 +216,28 @@ load system.uri
         return false
     }
 
-    - final const def hasDefinition(self, symbol) {
-        let symbolPath = symbol.split('.')
-        for let (_, moduleInfo) in self.documents {
-            if self.hasDefinitionInContext(moduleInfo, symbolPath) {
-                return true
+    // Returns false only if the class is known (as well as all its bases) and
+    // does not declare the member.
+    - final const def mayHaveMember(self, documents, typeName, member, depth = 0) {
+        let typePath = typeName.replace('?', '').split('.')
+        let found = false
+        for let moduleInfo in documents {
+            for let definition in self.findDefinitionItems(moduleInfo, typePath) {
+                if definition.get('kind') != DefaultPlugin.Parser.SymbolKind.Class {
+                    return true
+                }
+                found = true
+                if member in definition.get('definitions', {}) or member in definition.get('variables', {}) {
+                    return true
+                }
+                for let base in definition.get('bases', []) {
+                    if depth > 10 or self.mayHaveMember(documents, base, member, depth + 1) {
+                        return true
+                    }
+                }
             }
         }
-        return false
+        return not found
     }
 
     - final const def createDiagnostic(self, ref, message) {
@@ -206,7 +251,7 @@ load system.uri
         }
     }
 
-    - final const def checkScope(self, definitions, variables, references, diagnostics, parentVisible = {}, loadedVisible = {}) {
+    - final const def checkScope(self, definitions, variables, references, documents, diagnostics, parentVisible = {}, loadedVisible = {}) {
         let visible = {}
         for let (name, value) in loadedVisible {
             visible[name] = value
@@ -229,9 +274,9 @@ load system.uri
 
             let symbolPath = symbol.split('.')
             let symbolName = symbolPath[0]
-            if symbolPath.size() > 1 and symbolName in visible {
+            if symbolPath.size() > 1 and (symbolName in visible or variableRefs[0].get('typedMemberAccess')) {
                 for let ref in variableRefs {
-                    if ref.get('typedMemberAccess') and not self.hasDefinition(symbol) {
+                    if ref.get('typedMemberAccess') and not self.mayHaveMember(documents, ref.get('resolvedRoot'), ref.get('member')) {
                         diagnostics << self.createDiagnostic(ref, 'No member: ' + symbol)
                     }
                 }
@@ -247,7 +292,7 @@ load system.uri
 
         for let (_, defs) in definitions {
             for let definition in defs {
-                self.checkScope(definition.get('definitions', {}), definition.get('variables', {}), definition.get('references', {}), diagnostics, visible, loadedVisible)
+                self.checkScope(definition.get('definitions', {}), definition.get('variables', {}), definition.get('references', {}), documents, diagnostics, visible, loadedVisible)
             }
         }
     }
@@ -259,7 +304,30 @@ load system.uri
             let variables = documentInfo.get('variables', {})
             let references = documentInfo.get('references', {})
 
-            self.checkScope(definitions, variables, references, diagnostics, {}, self.visibleDeclarationsFromLoadedDocuments(documentInfo))
+            let loadedVisible = self.visibleDeclarationsFromLoadedDocuments(documentInfo)
+            let documents = self.visibleDocuments(documentInfo)
+            for let (_, moduleInfo) in self.documents {
+                documents << moduleInfo
+            }
+            for let moduleInfo in documents {
+                // Symbols declared with '@' are visible from any module
+                for let (name, variable) in moduleInfo.get('variables', {}) {
+                    if variable.get('global') {
+                        loadedVisible[name] = true
+                    }
+                }
+                for let (name, items) in moduleInfo.get('definitions', {}) {
+                    for let item in items {
+                        if item.get('global') {
+                            loadedVisible[name] = true
+                        }
+                    }
+                }
+            }
+            for let name in ['self', 'va_args'] {
+                loadedVisible[name] = true
+            }
+            self.checkScope(definitions, variables, references, documents, diagnostics, {}, loadedVisible)
         }
         return diagnostics
     }
@@ -796,6 +864,16 @@ load system.uri
 
         const def scan(self, config, document) {
             logger.debug('Scanning %s', document.getPath())
+            let rootDir = System.Dir(config.getRootPath())
+            let filePath = document.getUri()?.toFile()?.getPath()
+            let modulePath = rootDir.getRelativeFilePath(filePath).replace(System.FileSystem.Separator, '.').replace('/', '.')
+            if modulePath.endsWith('.mn') {
+                modulePath = modulePath[0...modulePath.size() - 3]
+            }
+            return self.scanSource(document.getPath(), modulePath, document.getSource())
+        }
+
+        const def scanSource(self, path, modulePath, source) {
             self.dependencies = []
             self.definitions = {}
             self.references = {}
@@ -810,25 +888,25 @@ load system.uri
             self.typeAnnotationTarget = null
             self.typeAnnotationKey = ''
             self.typeAnnotationText = ''
-            let rootDir = System.Dir(config.getRootPath())
-            let filePath = document.getUri()?.toFile()?.getPath()
-            let modulePath = rootDir.getRelativeFilePath(filePath).replace(System.FileSystem.Separator, '.').replace('/', '.')
-            if modulePath.endsWith('.mn') {
-                modulePath = modulePath[0...modulePath.size() - 3]
-            }
+            self.previousType = none
+            self.lastSymbol = none
+            self.depth = 0
+            self.globalDeclaration = false
+            self.forTargets = none
             self.createDefinition(modulePath, DefaultPlugin.Parser.SymbolKind.Module, 0, 0)
-            if self.parse(document.getSource()) {
+            if self.parse(source) {
                 return {
                     'indexVersion': DefaultPlugin.ParserCacheVersion,
-                    'path': document.getPath(),
+                    'path': path,
                     'module': modulePath,
                     'dependencies': self.dependencies,
                     'definitions': self.definitions,
                     'references': self.references,
+                    'variables': self.variables,
                     'symbols': self.symbols
                 }
             } else {
-                logger.error('Failed to scan %s', document.getPath())
+                logger.error('Failed to scan %s', path)
             }
         }
 
@@ -839,6 +917,67 @@ load system.uri
         }
 
         override const def onToken(self, type, token, offset) {
+            if type == LexicalHandler.Token.Comment {
+                return true
+            }
+            let previousType = self.previousType
+            self.previousType = type
+            if type == LexicalHandler.Token.At {
+                self.globalDeclaration = true
+            } elif type == LexicalHandler.Token.LineEnd {
+                self.globalDeclaration = false
+            }
+
+            // Implicit declaration: 'name = value'
+            if (type == LexicalHandler.Token.Equal or type == LexicalHandler.Token.ColonEqual) and self.lastSymbol and self.getState() == DefaultPlugin.Parser.State.ExpectStart {
+                if self.getContextKind() != DefaultPlugin.Parser.SymbolKind.Class {
+                    self.createVariable(self.lastSymbol['token'], DefaultPlugin.Parser.SymbolKind.Variable, self.lastSymbol['line'], self.lastSymbol['character'])
+                }
+            }
+            if type != LexicalHandler.Token.Symbol {
+                self.lastSymbol = none
+            } elif previousType == none or previousType == LexicalHandler.Token.LineEnd or previousType == LexicalHandler.Token.OpenBrace {
+                self.lastSymbol = { 'token': token, 'line': self.lineNumber - 1, 'character': offset - self.lineOffset }
+            } else {
+                self.lastSymbol = none
+            }
+
+            // Default values in parameter and capture lists may contain
+            // brackets that do not close the list nor open a block
+            switch self.getState() {
+            case DefaultPlugin.Parser.State.ExpectParameterList:
+            case DefaultPlugin.Parser.State.ExpectCaptureList:
+            case DefaultPlugin.Parser.State.ExpectType:
+                if self.isInList() {
+                    switch type {
+                    case is LexicalHandler.Token.OpenParenthesis:
+                    case is LexicalHandler.Token.OpenBracket:
+                    case is LexicalHandler.Token.OpenBrace:
+                        if self.getState() == DefaultPlugin.Parser.State.ExpectType {
+                            self.popState()
+                        }
+                        self.depth++
+                        return true
+                    case is LexicalHandler.Token.CloseParenthesis:
+                    case is LexicalHandler.Token.CloseBracket:
+                    case is LexicalHandler.Token.CloseBrace:
+                        if self.depth > 0 {
+                            if self.getState() == DefaultPlugin.Parser.State.ExpectType {
+                                self.popState()
+                            }
+                            self.depth--
+                            return true
+                        }
+                        break
+                    default:
+                        break
+                    }
+                }
+                break
+            default:
+                break
+            }
+
             if self.getState() == DefaultPlugin.Parser.State.ExpectType {
                 switch type {
                 case is LexicalHandler.Token.Symbol:
@@ -891,6 +1030,21 @@ load system.uri
                 }
             }
 
+            if type == LexicalHandler.Token.For {
+                self.forTargets = []
+            } elif self.forTargets != none {
+                if type == LexicalHandler.Token.Symbol {
+                    self.forTargets << { 'token': token, 'line': self.lineNumber - 1, 'character': offset - self.lineOffset }
+                } elif type != LexicalHandler.Token.Comma {
+                    if type == LexicalHandler.Token.In {
+                        for let target in self.forTargets {
+                            self.createVariable(target['token'], DefaultPlugin.Parser.SymbolKind.Variable, target['line'], target['character'])
+                        }
+                    }
+                    self.forTargets = none
+                }
+            }
+
             switch self.getState() {
             case DefaultPlugin.Parser.State.ExpectStart:
                 switch type {
@@ -919,6 +1073,7 @@ load system.uri
                         break
                     }
                     break
+                case is LexicalHandler.Token.Catch:
                 case is LexicalHandler.Token.At:
                 case is LexicalHandler.Token.Var:
                 case is LexicalHandler.Token.Let:
@@ -948,6 +1103,9 @@ load system.uri
                 break
             case DefaultPlugin.Parser.State.ExpectModule:
                 switch type {
+                case is LexicalHandler.Token.Minus:
+                    self.symbol['module'] << token
+                    break
                 case is LexicalHandler.Token.LineEnd:
                     // logger.debug("Found module '%s' (line: %d, character: %d)", self.symbol['module'], self.symbol['line'], self.symbol['character'])
                     self.createReference(self.symbol['module'], self.symbol['module'], DefaultPlugin.Parser.SymbolKind.Module, self.symbol['line'], self.symbol['character'])
@@ -1020,6 +1178,19 @@ load system.uri
                     self.pendingVariable = self.createVariable(token, DefaultPlugin.Parser.SymbolKind.Variable, self.lineNumber - 1, offset - self.lineOffset)
                     self.popState()
                     break
+                case is LexicalHandler.Token.Class:
+                    self.setState(DefaultPlugin.Parser.State.ExpectClass)
+                    break
+                case is LexicalHandler.Token.Enum:
+                    self.setState(DefaultPlugin.Parser.State.ExpectEnum)
+                    break
+                case is LexicalHandler.Token.Package:
+                    self.setState(DefaultPlugin.Parser.State.ExpectPackage)
+                    break
+                case is LexicalHandler.Token.LineEnd:
+                case is LexicalHandler.Token.OpenBrace:
+                    self.popState()
+                    break
                 case is LexicalHandler.Token.Def:
                     switch self.getContextKind() {
                     case DefaultPlugin.Parser.SymbolKind.Class:
@@ -1047,6 +1218,9 @@ load system.uri
             case DefaultPlugin.Parser.State.ExpectCaptureList:
                 switch type {
                 case is LexicalHandler.Token.Symbol:
+                    if self.depth > 0 or previousType == LexicalHandler.Token.Equal or previousType == LexicalHandler.Token.Dot {
+                        break
+                    }
                     // logger.debug("Found capture '%s' (line: %d, character: %d)", token, self.lineNumber - 1, offset - self.lineOffset)
                     self.pendingVariable = self.createVariable(token, DefaultPlugin.Parser.SymbolKind.Variable, self.lineNumber - 1, offset - self.lineOffset)
                     break
@@ -1057,6 +1231,9 @@ load system.uri
             case DefaultPlugin.Parser.State.ExpectParameterList:
                 switch type {
                 case is LexicalHandler.Token.Symbol:
+                    if self.depth > 0 or previousType == LexicalHandler.Token.Equal or previousType == LexicalHandler.Token.Dot {
+                        break
+                    }
                     // logger.debug("Found parameter '%s' (line: %d, character: %d)", token, self.lineNumber - 1, offset - self.lineOffset)
                     self.pendingVariable = self.createVariable(token, DefaultPlugin.Parser.SymbolKind.Variable, self.lineNumber - 1, offset - self.lineOffset)
                     break
@@ -1157,6 +1334,21 @@ load system.uri
         }
 
         override const def onSymbolToken(self, context, token, offset) {
+            if self.getState() == DefaultPlugin.Parser.State.ExpectModule {
+                self.symbol['module'] << token
+                return true
+            }
+            // Member of an expression result: 'f().member', 'a[0].member', 'a?.member'
+            if context.isEmpty() and (self.previousType == LexicalHandler.Token.Dot or self.previousType == LexicalHandler.Token.QuestionDot) {
+                self.createSymbol(token, token, self.lineNumber - 1, offset - self.lineOffset)
+                return true
+            }
+            // Base classes: 'class Name : Base, Other {'
+            if self.getContextKind() == DefaultPlugin.Parser.SymbolKind.Class and not self.context['block'] {
+                self.addBase((context + token).join('.'))
+                self.createSymbol((context + token).join('.'), token, self.lineNumber - 1, offset - self.lineOffset)
+                return true
+            }
             var symbol = (context + token).join('.')
             if self.getState() != DefaultPlugin.Parser.State.ExpectType {
                 symbol = self.getSymbol(symbol)
@@ -1181,21 +1373,18 @@ load system.uri
         }
 
         - final const def createVariable(self, token, kind, line, character) {
-            if self.context {
-                let variables = self.context['definition']['variables']
-                return variables[token] = {
-                    'kind': kind,
-                    'line': line,
-                    'character': character,
-                    'length': token.utf8ByteCount()
-                }
-            }
-            return self.variables[token] = {
+            var variables = self.context ? self.context['definition']['variables'] : self.variables
+            return variables[token] = {
                 'kind': kind,
                 'line': line,
                 'character': character,
-                'length': token.utf8ByteCount()
+                'length': token.utf8ByteCount(),
+                'global': self.globalDeclaration
             }
+        }
+
+        - final const def isInList(const self) {
+            return DefaultPlugin.Parser.State.ExpectParameterList in self.states or DefaultPlugin.Parser.State.ExpectCaptureList in self.states
         }
 
         - final const def createDefinition(self, token, kind, line, character) {
@@ -1207,8 +1396,10 @@ load system.uri
                 'variables': {},
                 'references': {},
                 'definitions': {},
-                'range': {}
+                'range': {},
+                'global': self.globalDeclaration
             }
+            self.globalDeclaration = false
             var definitions = self.context ? self.context['definition']['definitions'] : self.definitions
             if token not in definitions {
                 definitions[token] = []
@@ -1232,11 +1423,15 @@ load system.uri
                     symbolInfo['root'] = symbolPath[0]
                 }
                 let variable = self.context['definition']['variables'].get(symbolPath[0])
-                if defined variable and 'type' in variable {
+                if symbolPath.size() > 1 and defined variable and 'type' in variable {
                     symbolPath[0] = variable['type']
                     symbol = symbolPath.join('.')
                     symbolInfo['typedMemberAccess'] = true
                     symbolInfo['resolvedRoot'] = variable['type']
+                    symbolInfo['member'] = symbolPath.size() > 1 ? token : none
+                    if symbolPath.size() != 2 {
+                        symbolInfo['typedMemberAccess'] = false
+                    }
                 }
                 let references = self.context['definition']['references']
                 if symbol in references {
@@ -1264,6 +1459,14 @@ load system.uri
             } else {
                 self.symbols[symbol] = [symbolInfo]
             }
+        }
+
+        - final const def addBase(self, name) {
+            let definition = self.context['definition']
+            if 'bases' not in definition {
+                definition['bases'] = []
+            }
+            definition['bases'] << name
         }
 
         - final const def getContextKind(const self) {
@@ -1363,9 +1566,14 @@ load system.uri
         - final typeAnnotationTarget = null
         - final typeAnnotationKey = ''
         - final typeAnnotationText = ''
+        - final previousType = none
+        - final lastSymbol = none
+        - final depth = 0
+        - final globalDeclaration = false
+        - final forTargets = none
     }
 
     - final documents = {}
+    - final externalDocuments = {}
     - final scannedWorkspaceRoots = {}
 }
-

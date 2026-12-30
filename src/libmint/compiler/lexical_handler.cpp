@@ -423,6 +423,15 @@ bool LexicalHandler::parse(AbstractLexicalHandlerStream& stream) {
 				if (!on_token(token_type, token, start)) {
 					return false;
 				}
+				// Consume the lines spanned by a multiline string
+				for (auto newline = token.find('\n'); newline != std::string::npos;
+				    newline = token.find('\n', newline + 1)) {
+					const auto [line_number, new_line_pos] = pending_lines.front();
+					pending_lines.pop();
+					if (!on_new_line(line_number, new_line_pos)) {
+						return false;
+					}
+				}
 				break;
 
 			case Token::slash_token:

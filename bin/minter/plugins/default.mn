@@ -37,9 +37,9 @@ load system.uri
 
     @const ParserCacheVersion = 4
 
-    const def onInitialized(self, config, workspace, rootPath) {
-        let rootDir = System.Dir(rootPath)
-        rootPath = rootDir.getAbsolutePath()
+    const def onInitialized(self, config, workspace, document) {
+        let rootDir = System.Dir(config.getRootPath())
+        let rootPath = rootDir.getAbsolutePath()
         if rootPath not in self.scannedWorkspaceRoots {
             self.scanWorkspace(config, workspace, rootDir)
             self.scannedWorkspaceRoots[rootPath] = true
@@ -64,21 +64,84 @@ load system.uri
         }
     }
 
+    // Re-analyzes the editor buffer, which may differ from the file on disk. The
+    // cache is left untouched since it describes the saved file.
+    - final const def analyzeBuffer(self, config, document) {
+        try {
+            if let documentInfo = DefaultPlugin.Parser().scan(config, document) {
+                self.documents[document.getPath()] = documentInfo
+            }
+        } catch error {
+            // Keep the previous analysis while the code is incomplete
+            logger.debug("Failed to analyze %s: %s", document.getPath(), error.toString())
+        }
+    }
+
+    // Indexes the workspace files, then the modules they load from outside
     const def scanWorkspace(self, config, workspace, rootDir) {
-        for let filePath in self.walkDirectory(rootDir) {
-            if filePath in self.documents {
+        let filePaths = [...self.walkDirectory(rootDir)]
+        let modules = []
+        let queued = {}
+        let token = workspace.beginProgress('Indexing')
+        let done = 0
+
+        for let filePath in filePaths {
+            try {
+                if filePath not in self.documents {
+                    if let documentInfo = self.loadFromCache(config, filePath) {
+                        self.documents[filePath] = documentInfo
+                    } else {
+                        if let stream = Serializer.TextStream(System.open(filePath, 'r')) {
+                            let modulePath = DefaultPlugin.Parser.toLocalModulePath(config, filePath)
+                            if let documentInfo = DefaultPlugin.Parser().scanSource(filePath, modulePath, stream.read()) {
+                                self.createOrUpdateDocument(config, filePath, documentInfo)
+                            }
+                        }
+                    }
+                }
+                if let documentInfo = self.documents.get(filePath) {
+                    self.queueExternalModules(documentInfo, modules, queued)
+                }
+            } catch error {
+                logger.error("Failed to index %s: %s", filePath, error.toString())
+            }
+            self.reportIndexing(workspace, token, ++done, filePaths.size() + modules.size())
+        }
+
+        // The list grows while indexing, as modules load other modules
+        let index = 0
+        while index < modules.size() {
+            if let documentInfo = self.externalDocument(modules[index++]) {
+                self.queueExternalModules(documentInfo, modules, queued)
+            }
+            self.reportIndexing(workspace, token, ++done, filePaths.size() + modules.size())
+        }
+
+        workspace.endProgress(token)
+    }
+
+    - final const def queueExternalModules(self, documentInfo, modules, queued) {
+        for let dependency in documentInfo.get('dependencies', []) {
+            let moduleName = dependency.get('module')
+            if not defined moduleName or moduleName in queued {
                 continue
             }
-            if let documentInfo = self.loadFromCache(config, filePath) {
-                self.documents[filePath] = documentInfo
-            } else {
-                let const docUrl = System.Url.fromFilePath(filePath).toString()
-                let document = workspace.getDocument(docUrl)
-                if let documentInfo = DefaultPlugin.Parser().scan(config, document) {
-                    self.createOrUpdateDocument(config, filePath, documentInfo)
+            queued[moduleName] = true
+            let found = false
+            for let (_, loadedInfo) in self.documents {
+                if self.documentMatchesModule(loadedInfo, moduleName) {
+                    found = true
+                    break
                 }
             }
+            if not found {
+                modules << moduleName
+            }
         }
+    }
+
+    - final const def reportIndexing(self, workspace, token, done, total) {
+        workspace.reportProgress(token, '%d/%d' % (done, total), done * 100 / total)
     }
 
     const def walkDirectory(self, dir) {
@@ -298,6 +361,9 @@ load system.uri
     }
 
     const def onLint(self, config, workspace, document, isSaved) {
+        if not isSaved {
+            self.analyzeBuffer(config, document)
+        }
         let diagnostics = []
         if let documentInfo = self.documents.get(document.getPath()) {
             let definitions = documentInfo.get('definitions', {})
@@ -864,13 +930,18 @@ load system.uri
 
         const def scan(self, config, document) {
             logger.debug('Scanning %s', document.getPath())
-            let rootDir = System.Dir(config.getRootPath())
             let filePath = document.getUri()?.toFile()?.getPath()
+            let modulePath = DefaultPlugin.Parser.toLocalModulePath(config, filePath)
+            return self.scanSource(document.getPath(), modulePath, document.getSource())
+        }
+
+        @const def toLocalModulePath(config, filePath) {
+            let rootDir = System.Dir(config.getRootPath())
             let modulePath = rootDir.getRelativeFilePath(filePath).replace(System.FileSystem.Separator, '.').replace('/', '.')
             if modulePath.endsWith('.mn') {
                 modulePath = modulePath[0...modulePath.size() - 3]
             }
-            return self.scanSource(document.getPath(), modulePath, document.getSource())
+            return modulePath
         }
 
         const def scanSource(self, path, modulePath, source) {

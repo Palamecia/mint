@@ -36,6 +36,7 @@ load mint.type
 
     @const PublishDiagnostics: string = 'textDocument/publishDiagnostics'
     @const Progress: string = '$/progress'
+    @const CreateProgress: string = 'window/workDoneProgress/create'
     @const ApplyEdit: string = 'workspace/applyEdit'
     @const ShowMessage: string = 'window/showMessage'
 
@@ -115,40 +116,26 @@ load mint.type
             var endLine = changeRange['end']['line']
             var endCol = changeRange['end']['character']
 
-            // Check for an edit occuring at the very end of the file
             const lines = self.lines()
-            if startLine == lines.size() {
+            if startLine >= lines.size() {
                 self.source = self.source + text
                 return none
             }
 
+            // Text before the edit range, the new text, then the text after it
             var newSource = ''
-
-            // Iterate over the existing document until we hit the edit range,
-            // at which point we write the new text, then loop until we hit
-            // the end of the range and continue writing.
             for let (i, line) in enumerate(lines) {
                 if i < startLine {
                     newSource << line << '\n'
-                    continue
                 }
-
-                if i > endLine {
-                    if i < lines.size() {
-                        newSource << line << '\n'
-                    } else {
-                        newSource << line
+            }
+            newSource << lines[startLine].substring(0, startCol) << text
+            if endLine < lines.size() {
+                newSource << lines[endLine].substring(endCol)
+                for let (i, line) in enumerate(lines) {
+                    if i > endLine {
+                        newSource << '\n' << line
                     }
-                    continue
-                }
-
-                if i == startLine {
-                    newSource << line.substring(0, startCol)
-                    newSource << text
-                }
-
-                if i == endLine {
-                    newSource << line.substring(endCol)
                 }
             }
 
@@ -270,58 +257,43 @@ load mint.type
         })
     }
 
-    const def reportProgress(self, title, message = none, percentage = none) {
-        var token = self._progress_begin(title, message, percentage)
-
-        var progress_message = def (message, percentage = none) {
-            self._progress_report(token, message, percentage)
+    // Work done progress: returns the token to pass to reportProgress and
+    // endProgress, or none if the client does not support it.
+    const def beginProgress(self, title, message = none) {
+        let window = self._config.getCapabilities().get('window', {})
+        if not window.get('workDoneProgress', false) {
+            return none
         }
-
-        try {
-            yield progress_message
-        }
-
-        self._progress_end(token)
-    }
-
-    - const def _progress_begin(self, title, message = none, percentage = none) {
-        var token = string(uuid.uuid4())
-        var value = { "kind": "begin", "title": title }
-        if defined message {
-            value["message"] = message
-        }
-        if defined percentage {
-            value["percentage"] = percentage
-        }
-        self.endpoint.notify(self.Progress, {
-            "token": token,
-            "value": value
+        let token = 'minter-progress-%d' % ++self.progressCount
+        (self.endpoint)({
+            'id': token,
+            'method': self.CreateProgress,
+            'params': {'token': token}
         })
+        let value = {'kind': 'begin', 'title': title, 'percentage': 0}
+        if defined message {
+            value['message'] = message
+        }
+        self.notifyProgress(token, value)
         return token
     }
 
-    - const def _progress_report(self, token, message = none, percentage = none) {
-        var value = { "kind": "report" }
-        if defined message {
-            value["message"] = message
+    const def reportProgress(self, token, message, percentage) {
+        if defined token {
+            self.notifyProgress(token, {'kind': 'report', 'message': message, 'percentage': percentage})
         }
-        if defined percentage {
-            value["percentage"] = percentage
-        }
-        self.endpoint.notify(self.Progress, {
-            "token": token,
-            "value": value
-        })
     }
 
-    - const def _progress_end(self, token, message = none) {
-        var value = { "kind": "end" }
-        if defined message {
-            value["message"] = message
+    const def endProgress(self, token) {
+        if defined token {
+            self.notifyProgress(token, {'kind': 'end'})
         }
-        self.endpoint.notify(self.Progress, {
-            "token": token,
-            "value": value
+    }
+
+    - const def notifyProgress(self, token, value) {
+        (self.endpoint)({
+            'method': self.Progress,
+            'params': {'token': token, 'value': value}
         })
     }
 
@@ -381,6 +353,7 @@ load mint.type
     }
 
     - final _config = none
+    - final progressCount = 0
     - final rootUri = none
     - final endpoint = none
     - final rootUriScheme = none

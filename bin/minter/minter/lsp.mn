@@ -370,8 +370,8 @@ load minter.config
 	}
 
 	- const async def rpc_initialized(self, params) {
-		for var workspace in self.workspaces.values() {
-			self.hook('onInitialized', workspace.getRootPath())
+		for let (rootUri, _) in self.workspaces {
+			self.hook('onInitialized', rootUri)
 		}
 	}
 

@@ -92,6 +92,7 @@ package Network {
 		const def write(self, data) {
 			let stream = Serializer.DataStream(data)
 			Network.StdioSocket.g_lib.call('mint_stdio_socket_write', self.writeHandle, stream.to_std_vector_uint8_t())
+			return (true, stream.size())
 		}
 
 		/// Global library handle.

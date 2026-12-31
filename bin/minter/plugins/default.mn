@@ -35,7 +35,7 @@ load system.uri
 
 @class DefaultPlugin : MintLspPlugin {
 
-    @const ParserCacheVersion = 5
+    @const ParserCacheVersion = 6
 
     // Only prepares the indexing, done step by step by 'onIdle' so that the
     // server stays responsive
@@ -80,16 +80,32 @@ load system.uri
     }
 
     // Re-analyzes the editor buffer, which may differ from the file on disk. The
-    // cache is left untouched since it describes the saved file.
+    // cache is left untouched since it describes the saved file. The result is
+    // kept so that a version of the buffer is parsed only once.
     - final const def analyzeBuffer(self, config, document) {
+        let path = document.getPath()
+        let source = document.getSource()
+        if let analysis = self.analyses.get(path) {
+            if analysis['source'] == source {
+                self.documents[path] = analysis['info']
+                return analysis
+            }
+        }
         try {
-            if let documentInfo = DefaultPlugin.Parser().scan(config, document) {
-                self.documents[document.getPath()] = documentInfo
+            let parser = DefaultPlugin.Parser()
+            if let documentInfo = parser.scan(config, document) {
+                self.documents[path] = documentInfo
+                return self.analyses[path] = {
+                    'source': source,
+                    'info': documentInfo,
+                    'occurrences': parser.occurrences
+                }
             }
         } catch error {
             // Keep the previous analysis while the code is incomplete
-            logger.debug("Failed to analyze %s: %s", document.getPath(), error.toString())
+            logger.debug("Failed to analyze %s: %s", path, error.toString())
         }
+        return none
     }
 
     // The workspace files are indexed first, then the modules they load from
@@ -395,6 +411,166 @@ load system.uri
                 self.checkScope(definition.get('definitions', {}), definition.get('variables', {}), definition.get('references', {}), documents, diagnostics, visible, loadedVisible)
             }
         }
+    }
+
+    // Returns the names that designate a known package, type, function or
+    // constant, in the order of the document
+    const def onSemanticTokens(self, config, workspace, document) {
+        let analysis = self.analyzeBuffer(config, document)
+        if not analysis {
+            return []
+        }
+        let info = analysis['info']
+        let documents = self.visibleDocuments(info)
+        // Top level names of the visible modules, gathered once for all the
+        // occurrences
+        let names = {}
+        for let moduleInfo in documents {
+            self.collectNames(names, moduleInfo, false)
+        }
+        // Symbols declared with '@' are visible from any module
+        for let (_, moduleInfo) in self.documents {
+            self.collectNames(names, moduleInfo, true)
+        }
+
+        var tokens = []
+        // Offsets are in bytes while the client counts UTF-16 units per line
+        let lines = analysis['source'].split('\n')
+        let line = 0
+        let lineOffset = 0
+        for let occurrence in analysis['occurrences'] {
+            while line + 1 < lines.size() and occurrence['offset'] > lineOffset + lines[line].utf8ByteCount() {
+                lineOffset += lines[line].utf8ByteCount() + 1
+                line++
+            }
+            if let symbol = self.resolveOccurrence(names, occurrence) {
+                let character = 0
+                let bytes = occurrence['offset'] - lineOffset
+                for c in lines[line] {
+                    if bytes <= 0 {
+                        break
+                    }
+                    let size = c.utf8ByteCount()
+                    bytes -= size
+                    character += size > 3 ? 2 : 1
+                }
+                tokens << {
+                    'line': line,
+                    'character': character,
+                    'length': occurrence['path'][-1].size(),
+                    'type': symbol[0],
+                    'readonly': symbol[1]
+                }
+            }
+        }
+        return tokens
+    }
+
+    - final const def collectNames(self, names, moduleInfo, globalsOnly) {
+        for let (name, items) in moduleInfo.get('definitions', {}) {
+            for let item in items {
+                if not globalsOnly or item.get('global') {
+                    if name not in names {
+                        names[name] = []
+                    }
+                    names[name] << item
+                }
+            }
+        }
+        for let (name, variable) in moduleInfo.get('variables', {}) {
+            if name not in names and (not globalsOnly or variable.get('global')) {
+                names[name] = [variable]
+            }
+        }
+    }
+
+    // Looks a name up in the members of a definition and of its base classes
+    - final const def findMembers(self, names, scope, name, depth = 0) {
+        if let items = scope.get('definitions', {}).get(name) {
+            return items
+        }
+        if let variable = scope.get('variables', {}).get(name) {
+            return [variable]
+        }
+        if depth < 10 {
+            for let base in scope.get('bases', []) {
+                for let item in self.findDeclarations(names, [], base.split('.')) {
+                    let members = self.findMembers(names, item, name, depth + 1)
+                    if not members.isEmpty() {
+                        return members
+                    }
+                }
+            }
+        }
+        return []
+    }
+
+    // Returns the declarations of a qualified name, searched from the innermost
+    // scope to the visible modules
+    - final const def findDeclarations(self, names, scopes, path) {
+        var items = []
+        for let scope in scopes {
+            items = self.findMembers(names, scope, path[0], 10)
+            if not items.isEmpty() {
+                break
+            }
+        }
+        if items.isEmpty() {
+            items = names.get(path[0], [])
+        }
+        let index = 1
+        while index < path.size() and not items.isEmpty() {
+            let members = []
+            for let item in items {
+                for let member in self.findMembers(names, item, path[index]) {
+                    members << member
+                }
+            }
+            items = members
+            index++
+        }
+        return items
+    }
+
+    - final const def resolveOccurrence(self, names, occurrence) {
+        var path = occurrence['path']
+        let scopes = occurrence['scopes']
+
+        // A local variable hides the other declarations, its members are those
+        // of its type
+        if not scopes.isEmpty() {
+            if let variable = scopes[0].get('variables', {}).get(path[0]) {
+                if path.size() == 1 {
+                    return variable.get('constant') ? ['variable', true] : none
+                }
+                if let typeName = variable.get('type') {
+                    path = typeName.replace('?', '').split('.') + path[1...path.size()]
+                } else {
+                    return none
+                }
+            }
+        }
+
+        for let item in self.findDeclarations(names, scopes, path) {
+            let constant = item.get('constant', false)
+            switch item.get('kind') {
+            case DefaultPlugin.Parser.SymbolKind.Package:
+                return ['namespace', false]
+            case DefaultPlugin.Parser.SymbolKind.Class:
+                return ['class', false]
+            case DefaultPlugin.Parser.SymbolKind.Enum:
+                return ['enum', false]
+            case DefaultPlugin.Parser.SymbolKind.EnumMember:
+                return ['enumMember', true]
+            case DefaultPlugin.Parser.SymbolKind.Function:
+                return [item.get('member') ? 'method' : 'function', false]
+            case DefaultPlugin.Parser.SymbolKind.Field:
+                return ['property', constant]
+            default:
+                return constant ? [path.size() > 1 ? 'property' : 'variable', true] : none
+            }
+        }
+        return none
     }
 
     const def onLint(self, config, workspace, document, isSaved) {
@@ -997,6 +1173,8 @@ load system.uri
             self.typeAnnotationKey = ''
             self.typeAnnotationText = ''
             self.previousType = none
+            self.constDeclaration = false
+            self.occurrences = []
             self.lastSymbol = none
             self.depth = 0
             self.globalDeclaration = false
@@ -1030,6 +1208,11 @@ load system.uri
             }
             let previousType = self.previousType
             self.previousType = type
+            if type == LexicalHandler.Token.Const {
+                self.constDeclaration = true
+            } elif type == LexicalHandler.Token.LineEnd {
+                self.constDeclaration = false
+            }
             if type == LexicalHandler.Token.At {
                 self.globalDeclaration = true
             } elif type == LexicalHandler.Token.LineEnd {
@@ -1212,6 +1395,10 @@ load system.uri
                         break
                     case DefaultPlugin.Parser.SymbolKind.Class:
                         // logger.debug("Found class member '%s' (line: %d, character: %d)", token, self.lineNumber - 1, offset - self.lineOffset)
+                        // Names before the class body are its base classes
+                        if not self.context['block'] {
+                            break
+                        }
                         self.pendingVariable = self.createDefinition(token, DefaultPlugin.Parser.SymbolKind.Field, self.lineNumber - 1, offset - self.lineOffset)
                         break
                     default:
@@ -1286,6 +1473,7 @@ load system.uri
                     // logger.debug("Found method '%s' (line: %d, character: %d, owner: %s)", token, self.lineNumber - 1, offset - self.lineOffset, ([for let context in self.contexts => context['token']] + [self.context['token']]).join('.'))
                     self.pushContext(token, self.createDefinition(token, DefaultPlugin.Parser.SymbolKind.Function, self.lineNumber - 1, offset - self.lineOffset))
                     self.context['owner'] = [for let context in self.contexts => context['token']]
+                    self.context['definition']['member'] = true
                     break
                 default:
                     break
@@ -1460,6 +1648,20 @@ load system.uri
         }
 
         override const def onSymbolToken(self, context, token, offset) {
+            // Every use of a name, to be highlighted once the whole module is known
+            if self.getState() != DefaultPlugin.Parser.State.ExpectModule and not (context.isEmpty() and (self.previousType == LexicalHandler.Token.Dot or self.previousType == LexicalHandler.Token.QuestionDot)) {
+                var scopes = self.context ? [self.context['definition']] : []
+                for let parent in self.contexts {
+                    scopes << parent['definition']
+                }
+                self.occurrences << {
+                    'path': context + token,
+                    'offset': offset,
+                    'length': token.utf8ByteCount(),
+                    'scopes': scopes
+                }
+            }
+
             if self.getState() == DefaultPlugin.Parser.State.ExpectModule {
                 self.symbol['module'] << token
                 return true
@@ -1500,7 +1702,10 @@ load system.uri
 
         - final const def createVariable(self, token, kind, line, character) {
             var variables = self.context ? self.context['definition']['variables'] : self.variables
+            let constant = self.constDeclaration
+            self.constDeclaration = false
             return variables[token] = {
+                'constant': constant,
                 'kind': kind,
                 'line': line,
                 'character': character,
@@ -1514,7 +1719,10 @@ load system.uri
         }
 
         - final const def createDefinition(self, token, kind, line, character) {
+            let constant = self.constDeclaration and kind != DefaultPlugin.Parser.SymbolKind.Function
+            self.constDeclaration = false
             var definition = {
+                'constant': constant,
                 'kind': kind,
                 'line': line,
                 'character': character,
@@ -1696,11 +1904,14 @@ load system.uri
         - final lastSymbol = none
         - final depth = 0
         - final globalDeclaration = false
+        - final constDeclaration = false
+        var occurrences = []
         - final forTargets = none
     }
 
     - final documents = {}
     - final externalDocuments = {}
+    - final analyses = {}
     - final pendingIndexing = {}
     - final scannedWorkspaceRoots = {}
 }

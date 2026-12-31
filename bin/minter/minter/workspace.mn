@@ -297,6 +297,17 @@ load mint.type
         })
     }
 
+    // Asks the client to request the semantic tokens of its documents again
+    const def refreshSemanticTokens(self) {
+        let capabilities = self._config.getCapabilities().get('workspace', {})
+        if capabilities.get('semanticTokens', {}).get('refreshSupport', false) {
+            (self.endpoint)({
+                'id': 'minter-refresh-%d' % ++self.progressCount,
+                'method': 'workspace/semanticTokens/refresh'
+            })
+        }
+    }
+
     const def showMessage(self, message, msg_type = lsp.MessageType.Info) {
         self.endpoint.notify(self.ShowMessage, params={'type': msg_type, 'message': message})
     }

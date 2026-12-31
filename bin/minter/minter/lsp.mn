@@ -139,6 +139,9 @@ load minter.config
 		if not pending {
 			self.idleWorkspaces.remove(0)
 			// The open documents may have been analyzed with a partial index
+			if let workspace = self.getWorkspaceFromUrl(rootUri) {
+				workspace.refreshSemanticTokens()
+			}
 			for let (docUri, _) in self.openDocuments {
 				self.scheduleLint(docUri)
 			}
@@ -295,6 +298,13 @@ load minter.config
 				/*'codeLensProvider': {
 					'resolveProvider': false  // We may need to make this configurable
 				},*/
+				'semanticTokensProvider': self.hasCapability('onSemanticTokens', workspace) ? {
+					'legend': {
+						'tokenTypes': self.semanticTokenTypes(),
+						'tokenModifiers': ['readonly']
+					},
+					'full': true
+				} : false,
 				'completionProvider': {
 					'resolveProvider': self.hasCapability('onCompletionItemResolve', workspace),
 					'triggerCharacters': ['.']
@@ -461,6 +471,32 @@ load minter.config
 		self.cancelPendingLint(textDocument['uri'])
 		self.hook("onDocumentDidSave", textDocument['uri'])
 		self.lint(textDocument['uri'], true)
+	}
+
+	// Each token is encoded as five integers, its position being relative to
+	// the previous one
+	- const async def rpc_textDocument_semanticTokens_full(self, params) {
+		var data = []
+		let tokenTypes = self.semanticTokenTypes()
+		let line = 0
+		let character = 0
+		for let tokens in self.hook('onSemanticTokens', params['textDocument']['uri']) {
+			if not defined tokens {
+				continue
+			}
+			for let token in tokens {
+				let tokenType = tokenTypes.indexOf(token['type'])
+				let deltaLine = token['line'] - line
+				data << deltaLine
+				data << (deltaLine ? token['character'] : token['character'] - character)
+				data << token['length']
+				data << tokenType
+				data << (token['readonly'] ? 1 : 0)
+				line = token['line']
+				character = token['character']
+			}
+		}
+		return {'data': data}
 	}
 
 	- const async def rpc_textDocument_codeAction(self, params) {
@@ -736,6 +772,9 @@ load minter.config
 
 	- final scheduler: Runtime.Scheduler? = none
 	- final pendingLints = {}
+	- const def semanticTokenTypes(const self) {
+		return ['namespace', 'class', 'enum', 'enumMember', 'function', 'method', 'property', 'variable']
+	}
 	- final idleWorkspaces = []
 	- final openDocuments = {}
 	- final watchingThread: System.Thread? = none

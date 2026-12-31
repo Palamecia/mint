@@ -35,7 +35,7 @@ load system.uri
 
 @class DefaultPlugin : MintLspPlugin {
 
-    @const ParserCacheVersion = 4
+    @const ParserCacheVersion = 5
 
     // Only prepares the indexing, done step by step by 'onIdle' so that the
     // server stays responsive
@@ -384,6 +384,12 @@ load system.uri
             }
         }
 
+        // 'va_args' belongs to the module statements or to a variadic function,
+        // nested definitions do not inherit it
+        if 'va_args' in visible {
+            visible.remove('va_args')
+        }
+
         for let (_, defs) in definitions {
             for let definition in defs {
                 self.checkScope(definition.get('definitions', {}), definition.get('variables', {}), definition.get('references', {}), documents, diagnostics, visible, loadedVisible)
@@ -421,10 +427,10 @@ load system.uri
                     }
                 }
             }
-            for let name in ['self', 'va_args'] {
-                loadedVisible[name] = true
+            if 'va_args' in loadedVisible {
+                loadedVisible.remove('va_args')
             }
-            self.checkScope(definitions, variables, references, documents, diagnostics, {}, loadedVisible)
+            self.checkScope(definitions, variables, references, documents, diagnostics, {'va_args': true}, loadedVisible)
         }
         return diagnostics
     }
@@ -1044,6 +1050,18 @@ load system.uri
                 self.lastSymbol = none
             }
 
+            // A variadic function declares 'va_args'
+            if type == LexicalHandler.Token.TplDot and self.depth == 0 {
+                switch self.getState() {
+                case DefaultPlugin.Parser.State.ExpectParameterList:
+                case DefaultPlugin.Parser.State.ExpectSelfParameter:
+                    self.createVariable('va_args', DefaultPlugin.Parser.SymbolKind.Variable, self.lineNumber - 1, offset - self.lineOffset)['global'] = false
+                    break
+                default:
+                    break
+                }
+            }
+
             // Default values in parameter and capture lists may contain
             // brackets that do not close the list nor open a block
             switch self.getState() {
@@ -1381,7 +1399,13 @@ load system.uri
                     self.setState(DefaultPlugin.Parser.State.ExpectParameterList)
                     break
                 case DefaultPlugin.Parser.State.ExpectMemberDefinition:
-                    self.setState(DefaultPlugin.Parser.State.ExpectSelfParameter)
+                    // A method declared with '@' belongs to the class: its first
+                    // parameter is an ordinary one, not 'self'
+                    if self.context['definition'].get('global') {
+                        self.setState(DefaultPlugin.Parser.State.ExpectParameterList)
+                    } else {
+                        self.setState(DefaultPlugin.Parser.State.ExpectSelfParameter)
+                    }
                     break
                 case DefaultPlugin.Parser.State.ExpectVariable:
                     self.setState(DefaultPlugin.Parser.State.ExpectVariableList)

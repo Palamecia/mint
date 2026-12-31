@@ -13,6 +13,8 @@ import {
 } from 'vscode-languageclient/node';
 
 let client: LanguageClient | undefined;
+// Shared by all clients: a client that fails to start never releases its own channel
+let outputChannel: vscode.OutputChannel | undefined;
 
 type ServerTraceLevel = 'off' | 'messages' | 'verbose';
 
@@ -47,6 +49,7 @@ function createLanguageClient(): LanguageClient {
 
 	const clientOptions: LanguageClientOptions = {
 		documentSelector: [{ scheme: 'file', language: 'mint' }],
+		outputChannel: outputChannel ??= vscode.window.createOutputChannel('Minter'),
 		synchronize: {
 			fileEvents: vscode.workspace.createFileSystemWatcher('**/.clientrc')
 		}
@@ -195,25 +198,39 @@ export function activate(context: vscode.ExtensionContext) {
 
 	void startLanguageClient();
 
+	// Restarts are queued so that two of them never run at the same time
 	let restartQueue = Promise.resolve();
-	context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
-		if (event.affectsConfiguration('mint.server.path')) {
-			restartQueue = restartQueue.then(async () => {
-				const previousClient = client;
-				if (previousClient) {
-					client = undefined;
-					await previousClient.stop();
-				}
-				await startLanguageClient();
-			}).catch(error => {
-				console.error('Failed to restart Minter client:', error);
-				const message = error instanceof Error ? error.message : String(error);
-				vscode.window.showErrorMessage(`Failed to restart Minter client: ${message}`);
-			});
-		} else if (event.affectsConfiguration('mint.trace.server')) {
-			client?.setTrace(getServerTrace());
-		}
-	}));
+	const restartLanguageClient = (): Promise<void> => {
+		restartQueue = restartQueue.then(async () => {
+			const previousClient = client;
+			client = undefined;
+			try {
+				// The server only answers the shutdown request once its current task is
+				// done, indexing the workspace can take longer than the default 2 s
+				await previousClient?.dispose(30000);
+			} catch (error) {
+				// A server that failed to start or does not answer must not prevent the restart
+				console.error('Failed to stop Minter client:', error);
+			}
+			await startLanguageClient();
+		}).catch(error => {
+			console.error('Failed to restart Minter client:', error);
+			const message = error instanceof Error ? error.message : String(error);
+			vscode.window.showErrorMessage(`Failed to restart Minter client: ${message}`);
+		});
+		return restartQueue;
+	};
+
+	context.subscriptions.push(
+		vscode.commands.registerCommand('extension.mint.restartServer', restartLanguageClient),
+		vscode.workspace.onDidChangeConfiguration(event => {
+			if (event.affectsConfiguration('mint.server.path')) {
+				void restartLanguageClient();
+			} else if (event.affectsConfiguration('mint.trace.server')) {
+				client?.setTrace(getServerTrace());
+			}
+		})
+	);
 }
 
 export function deactivate(): Thenable<void> | undefined {

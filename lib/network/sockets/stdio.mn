@@ -65,25 +65,59 @@ package Network {
 		}
 
 		/**
-		 * Returns at most `count` bytes of data contained in the read end of the socket.
+		 * Returns at most `count` bytes of data contained in the read end of the socket as an instance of
+		 * {Serializer.DataStream} or `none` if no data is available.
 		 * 
-		 * The socket's data is contained in an instance of {Serializer.DataStream}.
+		 * Raises {Exception.SocketError} on error.
 		 */
 		const def readSome(self, count) {
+
 			let stream = Serializer.DataStream()
-			Network.StdioSocket.g_lib.call('mint_stdio_socket_read_some', self.readHandle, stream.to_std_vector_uint8_t())
-			return stream
+			let (status, errno) = Network.StdioSocket.g_lib.call('mint_stdio_socket_read_some', self.readHandle, stream.to_std_vector_uint8_t(), count)
+
+			switch status {
+			case Network.Socket.IOStatus.IOSuccess:
+				return stream
+
+			case Network.Socket.IOStatus.IOWouldBlock:
+				return none
+
+			case Network.Socket.IOStatus.IOClosed:
+				self.setState(Network.Socket.State.Closed)
+				return none
+
+			case Network.Socket.IOStatus.IOError:
+				self.setState(Network.Socket.State.Error)
+				raise Exception.SocketError(errno, self)
+			}
 		}
 
 		/**
-		 * Returns the data contained in the read end of the socket.
+		 * Returns all the data contained in the read end of the socket as an instance of
+		 * {Serializer.DataStream} or `none` if no data is available.
 		 * 
-		 * The socket's data is contained in an instance of {Serializer.DataStream}.
+		 * Raises {Exception.SocketError} on error.
 		 */
 		const def read(self) {
+
 			let stream = Serializer.DataStream()
-			Network.StdioSocket.g_lib.call('mint_stdio_socket_read', self.readHandle, stream.to_std_vector_uint8_t())
-			return stream
+			let (status, errno) = Network.StdioSocket.g_lib.call('mint_stdio_socket_read', self.readHandle, stream.to_std_vector_uint8_t())
+
+			switch status {
+			case Network.Socket.IOStatus.IOSuccess:
+				return stream
+
+			case Network.Socket.IOStatus.IOWouldBlock:
+				return none
+
+			case Network.Socket.IOStatus.IOClosed:
+				self.setState(Network.Socket.State.Closed)
+				return none
+
+			case Network.Socket.IOStatus.IOError:
+				self.setState(Network.Socket.State.Error)
+				raise Exception.SocketError(errno, self)
+			}
 		}
 		
 		/**

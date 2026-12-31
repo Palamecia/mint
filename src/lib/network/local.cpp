@@ -1604,10 +1604,6 @@ mint::Reference mint_local_endpoint_get_path(mint::Cursor& cursor, const mint::R
 mint::Reference mint_local_socket_connect(mint::FunctionHelper& helper, const mint::Reference& name,
     const mint::Reference& endpoint) {
 
-	const auto io_status = helper.reference(mint_network::symbols::network)
-	                           .member(mint_network::symbols::socket)
-	                           .member(mint_network::symbols::io_status);
-
 	try {
 		auto socket = make_local_socket();
 		const auto [address, address_length] = mint::is_instance_of(endpoint, mint::Class::Metatype::libobject)
@@ -1617,23 +1613,19 @@ mint::Reference mint_local_socket_connect(mint::FunctionHelper& helper, const mi
 		const auto socket_fd = socket->get_socket();
 		switch (status) {
 		case IOStatus::success:
-			return mint::create_iterator_from(helper.cursor(),
-			    io_status.member(mint_network::symbols::io_success).share(),
+			return mint_network::make_io_status(helper, mint_network::symbols::io_success,
 			    mint::create_c_object<std::unique_ptr<LocalSocket>>(helper.cursor().program(), std::move(socket)),
 			    mint_network::create_socket(helper.cursor().program(), socket_fd));
 		case IOStatus::would_block:
-			return mint::create_iterator_from(helper.cursor(),
-			    io_status.member(mint_network::symbols::io_would_block).share(),
+			return mint_network::make_io_status(helper, mint_network::symbols::io_would_block,
 			    mint::create_c_object<std::unique_ptr<LocalSocket>>(helper.cursor().program(), std::move(socket)),
 			    mint_network::create_socket(helper.cursor().program(), socket_fd));
 		case IOStatus::closed:
-			return mint::create_iterator_from(helper.cursor(),
-			    io_status.member(mint_network::symbols::io_closed).share(), mint::create_null());
+			return mint_network::make_io_status(helper, mint_network::symbols::io_closed, mint::create_null());
 		}
 	}
 	catch (const std::system_error& error) {
-		return mint::create_iterator_from(helper.cursor(), io_status.member(mint_network::symbols::io_error).share(),
-		    mint::create_number(error.code().value()));
+		return mint_network::make_io_error(helper, error.code().value());
 	}
 	return {};
 }
@@ -1674,28 +1666,20 @@ mint::Reference mint_local_socket_close(mint::Cursor& /*cursor*/, mint::Referenc
 mint::Reference mint_local_socket_recv_some(mint::FunctionHelper& helper, const mint::Reference& d_ptr,
     const mint::Reference& buffer, const mint::Reference& count) {
 
-	const auto io_status = helper.reference(mint_network::symbols::network)
-	                           .member(mint_network::symbols::socket)
-	                           .member(mint_network::symbols::io_status);
-
 	try {
 		switch (d_ptr.data<mint::LibObject<std::unique_ptr<LocalSocket>>>()
 		        .value->read_some(buffer.data<mint::LibObject<std::vector<std::uint8_t>>>().value,
 		            mint::to_integer<std::size_t>(helper.cursor(), count))) {
 		case IOStatus::success:
-			return mint::create_iterator_from(helper.cursor(),
-			    io_status.member(mint_network::symbols::io_success).share());
+			return mint_network::make_io_status(helper, mint_network::symbols::io_success);
 		case IOStatus::would_block:
-			return mint::create_iterator_from(helper.cursor(),
-			    io_status.member(mint_network::symbols::io_would_block).share());
+			return mint_network::make_io_status(helper, mint_network::symbols::io_would_block);
 		case IOStatus::closed:
-			return mint::create_iterator_from(helper.cursor(),
-			    io_status.member(mint_network::symbols::io_closed).share());
+			return mint_network::make_io_status(helper, mint_network::symbols::io_closed);
 		}
 	}
 	catch (const std::system_error& error) {
-		return mint::create_iterator_from(helper.cursor(), io_status.member(mint_network::symbols::io_error).share(),
-		    mint::create_number(error.code().value()));
+		return mint_network::make_io_error(helper, error.code().value());
 	}
 	return {};
 }
@@ -1711,27 +1695,19 @@ mint::Reference mint_local_socket_recv_some_async(mint::FunctionHelper& helper, 
 mint::Reference mint_local_socket_recv(mint::FunctionHelper& helper, const mint::Reference& d_ptr,
     const mint::Reference& buffer) {
 
-	const auto io_status = helper.reference(mint_network::symbols::network)
-	                           .member(mint_network::symbols::socket)
-	                           .member(mint_network::symbols::io_status);
-
 	try {
 		switch (d_ptr.data<mint::LibObject<std::unique_ptr<LocalSocket>>>().value->read(
 		    buffer.data<mint::LibObject<std::vector<std::uint8_t>>>().value)) {
 		case IOStatus::success:
-			return mint::create_iterator_from(helper.cursor(),
-			    io_status.member(mint_network::symbols::io_success).share());
+			return mint_network::make_io_status(helper, mint_network::symbols::io_success);
 		case IOStatus::would_block:
-			return mint::create_iterator_from(helper.cursor(),
-			    io_status.member(mint_network::symbols::io_would_block).share());
+			return mint_network::make_io_status(helper, mint_network::symbols::io_would_block);
 		case IOStatus::closed:
-			return mint::create_iterator_from(helper.cursor(),
-			    io_status.member(mint_network::symbols::io_closed).share());
+			return mint_network::make_io_status(helper, mint_network::symbols::io_closed);
 		}
 	}
 	catch (const std::system_error& error) {
-		return mint::create_iterator_from(helper.cursor(), io_status.member(mint_network::symbols::io_error).share(),
-		    mint::create_number(error.code().value()));
+		return mint_network::make_io_error(helper, error.code().value());
 	}
 	return {};
 }
@@ -1746,28 +1722,21 @@ mint::Reference mint_local_socket_recv_async(mint::FunctionHelper& helper, mint:
 mint::Reference mint_local_socket_send(mint::FunctionHelper& helper, const mint::Reference& d_ptr,
     const mint::Reference& buffer) {
 
-	const auto io_status = helper.reference(mint_network::symbols::network)
-	                           .member(mint_network::symbols::socket)
-	                           .member(mint_network::symbols::io_status);
-
 	try {
 		switch (const auto [status, count] = d_ptr.data<mint::LibObject<std::unique_ptr<LocalSocket>>>().value->write(
 		            buffer.data<mint::LibObject<std::vector<std::uint8_t>>>().value);
 		    status) {
 		case IOStatus::success:
-			return mint::create_iterator_from(helper.cursor(),
-			    io_status.member(mint_network::symbols::io_success).share(), mint::create_unsigned_number(count));
+			return mint_network::make_io_status(helper, mint_network::symbols::io_success,
+			    mint::create_unsigned_number(count));
 		case IOStatus::would_block:
-			return mint::create_iterator_from(helper.cursor(),
-			    io_status.member(mint_network::symbols::io_would_block).share());
+			return mint_network::make_io_status(helper, mint_network::symbols::io_would_block);
 		case IOStatus::closed:
-			return mint::create_iterator_from(helper.cursor(),
-			    io_status.member(mint_network::symbols::io_closed).share());
+			return mint_network::make_io_status(helper, mint_network::symbols::io_closed);
 		}
 	}
 	catch (const std::system_error& error) {
-		return mint::create_iterator_from(helper.cursor(), io_status.member(mint_network::symbols::io_error).share(),
-		    mint::create_number(error.code().value()));
+		return mint_network::make_io_error(helper, error.code().value());
 	}
 	return {};
 }

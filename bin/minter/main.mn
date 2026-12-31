@@ -43,6 +43,7 @@ class Config {
     host: string = "127.0.0.1"
     port: number = 2087
     checkParentProcess: boolean = false
+    clientProcessId: string = ""
 
     logFile: string? = none
     verbose: number = 0
@@ -86,6 +87,14 @@ def [...] parseArguments(args: iterator) -> Config {
     parser.addArgument('check-parent-process', {
         'description': "Check whether parent process is still alive and auto shut down language server process when parent process is not alive.",
         'target': config.checkParentProcess
+    })
+
+    // Added by LSP clients such as VS Code, the server relies on the
+    // 'processId' of the 'initialize' request instead.
+    parser.addArgument('clientProcessId', {
+        'description': "Process identifier of the client.",
+        'target': config.clientProcessId,
+        'parameter': ['pid']
     })
 
     parser.addArgument("log-file", {

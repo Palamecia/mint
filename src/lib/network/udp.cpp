@@ -104,12 +104,6 @@ mint::Reference mint_udp_socket_open(mint::Cursor& cursor, const mint::Reference
 mint::Reference mint_udp_socket_sendto(mint::FunctionHelper& helper, const mint::Reference& socket,
     const mint::Reference& endpoint, const mint::Reference& buffer) {
 
-	const auto io_status = helper.reference(mint_network::symbols::network)
-	                           .member(mint_network::symbols::socket)
-	                           .member(mint_network::symbols::io_status);
-
-	mint::Reference result = mint::create_iterator(helper.cursor().program());
-
 	try {
 		auto& buf = buffer.data<mint::LibObject<std::vector<std::uint8_t>>>().value;
 		const auto socket_fd = std::bit_cast<SOCKET>(mint::to_handle(socket));
@@ -131,42 +125,26 @@ mint::Reference mint_udp_socket_sendto(mint::FunctionHelper& helper, const mint:
 			switch (const int error = mint_network::errno_from_socket_last_error()) {
 			case EINPROGRESS:
 			case EWOULDBLOCK:
-				iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-				    io_status.member(mint_network::symbols::io_would_block).share());
 				mint_network::SocketManager::instance().set_socket_blocked(socket_fd, true);
-				break;
-
+				return mint_network::make_io_status(helper, mint_network::symbols::io_would_block);
 			case EPIPE:
-				iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-				    io_status.member(mint_network::symbols::io_closed).share());
-				break;
-
+				return mint_network::make_io_status(helper, mint_network::symbols::io_closed);
 			default:
-				iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-				    io_status.member(mint_network::symbols::io_error).share());
-				iterator_yield(helper.cursor(), result.data<mint::Iterator>(), mint::create_number(error));
-				break;
+				return mint_network::make_io_error(helper, error);
 			}
 			break;
 		case 0:
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-			    io_status.member(mint_network::symbols::io_closed).share());
-			break;
+			return mint_network::make_io_status(helper, mint_network::symbols::io_closed);
 		default:
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-			    io_status.member(mint_network::symbols::io_success).share());
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(), mint::create_signed_number(count));
-			break;
+			return mint_network::make_io_status(helper, mint_network::symbols::io_success,
+			    mint::create_signed_number(count));
 		}
-
-		return result;
 	}
 	catch (const std::system_error& error) {
-		iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-		    io_status.member(mint_network::symbols::io_error).share());
-		iterator_yield(helper.cursor(), result.data<mint::Iterator>(), mint::create_number(error.code().value()));
-		return result;
+		return mint_network::make_io_error(helper, error.code().value());
 	}
+
+	return {};
 }
 
 mint::Reference mint_udp_socket_sendto_async(mint::FunctionHelper& helper, mint::Reference self,
@@ -306,13 +284,8 @@ mint::Reference mint_udp_socket_sendto_async(mint::FunctionHelper& helper, mint:
 mint::Reference mint_udp_socket_recvfrom(mint::FunctionHelper& helper, const mint::Reference& socket,
     const mint::Reference& buffer) {
 
-	mint::Reference result = mint::create_iterator(helper.cursor().program());
-
 	const auto socket_fd = std::bit_cast<SOCKET>(mint::to_handle(socket));
 	auto& buf = buffer.data<mint::LibObject<std::vector<std::uint8_t>>>().value;
-	const auto io_status = helper.reference(mint_network::symbols::network)
-	                           .member(mint_network::symbols::socket)
-	                           .member(mint_network::symbols::io_status);
 
 	sockaddr source_address {};
 	socklen_t source_address_length = sizeof(source_address);
@@ -330,8 +303,7 @@ mint::Reference mint_udp_socket_recvfrom(mint::FunctionHelper& helper, const min
 		length = static_cast<socklen_t>(value);
 	}
 	else {
-		return mint::create_iterator_from(helper.cursor(), io_status.member(mint_network::symbols::io_error).share(),
-		    mint::create_number(errno));
+		return mint_network::make_io_error(helper, errno);
 	}
 #endif
 
@@ -351,50 +323,34 @@ mint::Reference mint_udp_socket_recvfrom(mint::FunctionHelper& helper, const min
 		switch (const int error = mint_network::errno_from_socket_last_error()) {
 		case EINPROGRESS:
 		case EWOULDBLOCK:
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-			    io_status.member(mint_network::symbols::io_would_block).share());
 			mint_network::SocketManager::instance().set_socket_blocked(socket_fd, true);
-			break;
+			return mint_network::make_io_status(helper, mint_network::symbols::io_would_block);
 
 		case EPIPE:
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-			    io_status.member(mint_network::symbols::io_closed).share());
-			break;
+			return mint_network::make_io_status(helper, mint_network::symbols::io_closed);
 
 		default:
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-			    io_status.member(mint_network::symbols::io_error).share());
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(), mint::create_none());
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(), mint::create_none());
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(), mint::create_number(error));
-			break;
+			return mint_network::make_io_status(helper, mint_network::symbols::io_error, mint::create_none(),
+			    mint::create_none(), mint::create_number(error));
 		}
 		break;
 	case 0:
-		iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-		    io_status.member(mint_network::symbols::io_closed).share());
-		break;
+		return mint_network::make_io_status(helper, mint_network::symbols::io_closed);
 	default:
 		try {
 			const auto [address, port] = mint_network::get_ip_socket_info(source_address);
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-			    io_status.member(mint_network::symbols::io_success).share());
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-			    mint::create_string(helper.cursor().program(), address));
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(), mint::create_number(port));
 			std::copy_n(local_buffer.get(), count, std::back_inserter(buf));
+			return mint_network::make_io_status(helper, mint_network::symbols::io_success,
+			    mint::create_string(helper.cursor().program(), address), mint::create_number(port));
 		}
 		catch (const std::system_error& error) {
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-			    io_status.member(mint_network::symbols::io_error).share());
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(), mint::create_none());
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(), mint::create_none());
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(), mint::create_number(error.code().value()));
+			return mint_network::make_io_status(helper, mint_network::symbols::io_error, mint::create_none(),
+			    mint::create_none(), mint::create_number(error.code().value()));
 		}
 		break;
 	}
 
-	return result;
+	return {};
 }
 
 mint::Reference mint_udp_socket_recvfrom_async(mint::FunctionHelper& helper, mint::Reference self,
@@ -533,13 +489,8 @@ mint::Reference mint_udp_socket_recvfrom_async(mint::FunctionHelper& helper, min
 mint::Reference mint_udp_socket_send(mint::FunctionHelper& helper, const mint::Reference& socket,
     const mint::Reference& buffer) {
 
-	mint::Reference result = mint::create_iterator(helper.cursor().program());
-
 	const auto socket_fd = std::bit_cast<SOCKET>(mint::to_handle(socket));
 	auto& buf = buffer.data<mint::LibObject<std::vector<std::uint8_t>>>().value;
-	const auto io_status = helper.reference(mint_network::symbols::network)
-	                           .member(mint_network::symbols::socket)
-	                           .member(mint_network::symbols::io_status);
 
 #ifdef MINT_OS_LINUX
 	const auto flags = MSG_CONFIRM;
@@ -556,35 +507,22 @@ mint::Reference mint_udp_socket_send(mint::FunctionHelper& helper, const mint::R
 		switch (const int error = mint_network::errno_from_socket_last_error()) {
 		case EINPROGRESS:
 		case EWOULDBLOCK:
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-			    io_status.member(mint_network::symbols::io_would_block).share());
 			mint_network::SocketManager::instance().set_socket_blocked(socket_fd, true);
-			break;
-
+			return mint_network::make_io_status(helper, mint_network::symbols::io_would_block);
 		case EPIPE:
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-			    io_status.member(mint_network::symbols::io_closed).share());
-			break;
-
+			return mint_network::make_io_status(helper, mint_network::symbols::io_closed);
 		default:
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-			    io_status.member(mint_network::symbols::io_error).share());
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(), mint::create_number(error));
-			break;
+			return mint_network::make_io_error(helper, error);
 		}
 		break;
 	case 0:
-		iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-		    io_status.member(mint_network::symbols::io_closed).share());
-		break;
+		return mint_network::make_io_status(helper, mint_network::symbols::io_closed);
 	default:
-		iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-		    io_status.member(mint_network::symbols::io_success).share());
-		iterator_yield(helper.cursor(), result.data<mint::Iterator>(), mint::create_signed_number(count));
-		break;
+		return mint_network::make_io_status(helper, mint_network::symbols::io_success,
+		    mint::create_signed_number(count));
 	}
 
-	return result;
+	return {};
 }
 
 mint::Reference mint_udp_socket_send_async(mint::FunctionHelper& helper, mint::Reference self,
@@ -695,29 +633,20 @@ mint::Reference mint_udp_socket_send_async(mint::FunctionHelper& helper, mint::R
 mint::Reference mint_udp_socket_recv(mint::FunctionHelper& helper, const mint::Reference& socket,
     const mint::Reference& buffer) {
 
-	mint::Reference result = create_iterator(helper.cursor().program());
-
 	const auto socket_fd = std::bit_cast<SOCKET>(mint::to_handle(socket));
 	auto& buf = buffer.data<mint::LibObject<std::vector<std::uint8_t>>>().value;
-	const auto io_status = helper.reference(mint_network::symbols::network)
-	                           .member(mint_network::symbols::socket)
-	                           .member(mint_network::symbols::io_status);
 
 	socklen_t length = 0;
 #ifdef MINT_OS_UNIX
 	if (ioctl(socket_fd, FIONREAD, &length) == -1) {
-		iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-		    io_status.member(mint_network::symbols::io_error).share());
-		iterator_yield(helper.cursor(), result.data<mint::Iterator>(), mint::create_number(errno));
-		return result;
+		return mint_network::make_io_error(helper, errno);
 	}
 #else
 	if (u_long value = 0; ioctlsocket(socket_fd, FIONREAD, &value) == 0) {
 		length = static_cast<socklen_t>(value);
 	}
 	else {
-		return mint::create_iterator_from(helper.cursor(), io_status.member(mint_network::symbols::io_error).share(),
-		    mint::create_number(errno));
+		return mint_network::make_io_error(helper, errno);
 	}
 #endif
 
@@ -736,35 +665,22 @@ mint::Reference mint_udp_socket_recv(mint::FunctionHelper& helper, const mint::R
 		switch (const int error = mint_network::errno_from_socket_last_error()) {
 		case EINPROGRESS:
 		case EWOULDBLOCK:
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-			    io_status.member(mint_network::symbols::io_would_block).share());
 			mint_network::SocketManager::instance().set_socket_blocked(socket_fd, true);
-			break;
-
+			return mint_network::make_io_status(helper, mint_network::symbols::io_would_block);
 		case EPIPE:
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-			    io_status.member(mint_network::symbols::io_closed).share());
-			break;
-
+			return mint_network::make_io_status(helper, mint_network::symbols::io_closed);
 		default:
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-			    io_status.member(mint_network::symbols::io_error).share());
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(), mint::create_number(error));
-			break;
+			return mint_network::make_io_error(helper, error);
 		}
 		break;
 	case 0:
-		iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-		    io_status.member(mint_network::symbols::io_closed).share());
-		break;
+		return mint_network::make_io_status(helper, mint_network::symbols::io_closed);
 	default:
-		iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-		    io_status.member(mint_network::symbols::io_success).share());
 		std::copy_n(local_buffer.get(), count, std::back_inserter(buf));
-		break;
+		return mint_network::make_io_status(helper, mint_network::symbols::io_success);
 	}
 
-	return result;
+	return {};
 }
 
 mint::Reference mint_udp_socket_recv_async(mint::FunctionHelper& helper, mint::Reference self,

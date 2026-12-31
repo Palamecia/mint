@@ -29,8 +29,11 @@
 #include "mint/memory/function_tools.h"
 #include "mint/memory/memory_tools.h"
 #include "mint/memory/reference.h"
+#include "mint/program/symbol.h"
 #include "mint/system/async_io.h"
 #include "mint/system/terminal.h"
+#include "socket.h"
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -40,6 +43,7 @@
 #ifdef MINT_OS_WINDOWS
 #include <Windows.h>
 #include <corecrt_io.h>
+#include <errhandlingapi.h>
 #include <fileapi.h>
 #include <handleapi.h>
 #include <minwindef.h>
@@ -47,12 +51,13 @@
 #include <processenv.h>
 #include <synchapi.h>
 #include <winbase.h>
+#include <winerror.h>
 #include <bit>
 #else
 #include <array>
+#include <cerrno>
 #include <cstdio>
 #include <fcntl.h>
-#include <sys/poll.h>
 #include <unistd.h>
 #endif
 
@@ -96,68 +101,81 @@ mint::Reference mint_stdio_endpoint_to_handle(mint::Cursor& cursor, const mint::
 	return {};
 }
 
-mint::Reference mint_stdio_socket_read_some(mint::Cursor& cursor, const mint::Reference& handle,
+mint::Reference read_available(mint::FunctionHelper& helper, mint::handle_t handle, std::vector<std::uint8_t>& buf,
+    std::size_t count) {
+
+#ifdef MINT_OS_WINDOWS
+	auto available = DWORD();
+	if (!PeekNamedPipe(handle, nullptr, 0, nullptr, &available, nullptr)) {
+		switch (const auto error = GetLastError()) {
+		case ERROR_BROKEN_PIPE:
+			return mint_network::make_io_status(helper, mint_network::symbols::io_closed);
+		case ERROR_INVALID_HANDLE:
+		case ERROR_INVALID_FUNCTION:
+			return mint_network::make_io_status(helper, mint_network::symbols::io_would_block);
+		default:
+			return mint_network::make_io_error(helper, static_cast<int>(error));
+		}
+	}
+	if (available == 0) {
+		return mint_network::make_io_status(helper, mint_network::symbols::io_would_block);
+	}
+	const auto length = std::min(static_cast<std::size_t>(available), count);
+	const auto read_buffer = std::make_unique<std::uint8_t[]>(length);
+	auto bytes_read = DWORD();
+	if (!ReadFile(handle, read_buffer.get(), static_cast<DWORD>(length), &bytes_read, nullptr)) {
+		return mint_network::make_io_error(helper, static_cast<int>(GetLastError()));
+	}
+	buf.append_range(std::span(read_buffer.get(), bytes_read));
+	return mint_network::make_io_status(helper, mint_network::symbols::io_success);
+#else
+	const int flags = fcntl(handle, F_GETFL);
+	fcntl(handle, F_SETFL, flags | O_NONBLOCK);
+
+	const auto read_buffer = std::make_unique<std::uint8_t[]>(count);
+	const auto bytes_read = ::read(handle, read_buffer.get(), count);
+	const int error = errno;
+
+	fcntl(handle, F_SETFL, flags);
+
+	if (bytes_read > 0) {
+		buf.append_range(std::span(read_buffer.get(), static_cast<std::size_t>(bytes_read)));
+		return mint_network::make_io_status(helper, mint_network::symbols::io_success);
+	}
+	if (bytes_read == 0) {
+		return mint_network::make_io_status(helper, mint_network::symbols::io_closed);
+	}
+	if (error == EAGAIN || error == EWOULDBLOCK || error == EINTR) {
+		return mint_network::make_io_status(helper, mint_network::symbols::io_would_block);
+	}
+	return mint_network::make_io_error(helper, error);
+#endif
+}
+
+mint::Reference mint_stdio_socket_read_some(mint::FunctionHelper& helper, const mint::Reference& handle,
     const mint::Reference& stream, const mint::Reference& count) {
 
 	auto& buf = stream.data<mint::LibObject<std::vector<std::uint8_t>>>().value;
 
-#ifdef MINT_OS_WINDOWS
-	auto bytes_read = DWORD();
-	const auto read_buffer_length = mint::to_integer<std::size_t>(cursor, count);
-	const auto read_buffer = std::make_unique<std::uint8_t[]>(read_buffer_length);
-	if (ReadFile(to_handle(handle), read_buffer.get(), static_cast<DWORD>(read_buffer_length), &bytes_read, nullptr)) {
-		buf.append_range(std::span(read_buffer.get(), bytes_read));
-	}
-#else
-	const auto fd = to_handle(handle);
-
-	const int flags = fcntl(fd, F_GETFL);
-	fcntl(fd, F_SETFL, flags | O_NONBLOCK);
-
-	const auto read_buffer_length = mint::to_integer<std::size_t>(cursor, count);
-	const auto read_buffer = std::make_unique<std::uint8_t[]>(read_buffer_length);
-	if (auto bytes_read = ::read(fd, read_buffer.get(), read_buffer_length)) {
-		buf.append_range(std::span(read_buffer.get(), bytes_read));
-	}
-
-	fcntl(fd, F_SETFL, flags);
-#endif
-	return {};
+	return read_available(helper, to_handle(handle), buf, mint::to_integer<std::size_t>(helper.cursor(), count));
 }
 
-mint::Reference mint_stdio_socket_read(mint::Cursor& /*cursor*/, const mint::Reference& handle,
+mint::Reference mint_stdio_socket_read(mint::FunctionHelper& helper, const mint::Reference& handle,
     const mint::Reference& stream) {
 
 	auto& buf = stream.data<mint::LibObject<std::vector<std::uint8_t>>>().value;
 
-#ifdef MINT_OS_WINDOWS
+	auto status = read_available(helper, to_handle(handle), buf, BUFSIZ);
 
-	auto bytes_read = DWORD();
-	while (PeekNamedPipe(to_handle(handle), nullptr, 0, nullptr, &bytes_read, nullptr) && bytes_read) {
-		const auto read_buffer = std::make_unique<std::uint8_t[]>(bytes_read);
-		if (ReadFile(to_handle(handle), read_buffer.get(), bytes_read, &bytes_read, nullptr)) {
-			buf.append_range(std::span(read_buffer.get(), bytes_read));
+	if (!buf.empty()) {
+		for (auto size = 0uz; size != buf.size();) {
+			size = buf.size();
+			status = read_available(helper, to_handle(handle), buf, BUFSIZ);
 		}
-	}
-#else
-	auto read_fd_set = pollfd {
-	    .fd = to_handle(handle),
-	    .events = POLLIN,
-	};
-
-	const int flags = fcntl(read_fd_set.fd, F_GETFL);
-	fcntl(read_fd_set.fd, F_SETFL, flags | O_NONBLOCK);
-
-	while (::poll(&read_fd_set, 1, 0) == 1) {
-		auto read_buffer = std::array<std::uint8_t, BUFSIZ>();
-		if (auto bytes_read = ::read(read_fd_set.fd, read_buffer.data(), read_buffer.size())) {
-			buf.append_range(std::span(read_buffer.data(), bytes_read));
-		}
+		return mint_network::make_io_status(helper, mint_network::symbols::io_success);
 	}
 
-	fcntl(read_fd_set.fd, F_SETFL, flags);
-#endif
-	return {};
+	return status;
 }
 
 mint::Reference mint_stdio_socket_write(mint::Cursor& /*cursor*/, const mint::Reference& handle,

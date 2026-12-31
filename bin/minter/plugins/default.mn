@@ -37,13 +37,28 @@ load system.uri
 
     @const ParserCacheVersion = 4
 
+    // Only prepares the indexing, done step by step by 'onIdle' so that the
+    // server stays responsive
     const def onInitialized(self, config, workspace, document) {
         let rootDir = System.Dir(config.getRootPath())
         let rootPath = rootDir.getAbsolutePath()
         if rootPath not in self.scannedWorkspaceRoots {
-            self.scanWorkspace(config, workspace, rootDir)
             self.scannedWorkspaceRoots[rootPath] = true
+            self.pendingIndexing[rootPath] = self.prepareIndexing(workspace, rootDir)
         }
+    }
+
+    // Returns true while there is some work left
+    const def onIdle(self, config, workspace, document) {
+        let rootPath = System.Dir(config.getRootPath()).getAbsolutePath()
+        if rootPath not in self.pendingIndexing {
+            return false
+        }
+        if self.indexNext(config, workspace, self.pendingIndexing[rootPath]) {
+            return true
+        }
+        self.pendingIndexing.remove(rootPath)
+        return false
     }
 
     const def onDocumentDidOpen(self, config, workspace, document) {
@@ -77,15 +92,27 @@ load system.uri
         }
     }
 
-    // Indexes the workspace files, then the modules they load from outside
-    const def scanWorkspace(self, config, workspace, rootDir) {
-        let filePaths = [...self.walkDirectory(rootDir)]
-        let modules = []
-        let queued = {}
-        let token = workspace.beginProgress('Indexing')
-        let done = 0
+    // The workspace files are indexed first, then the modules they load from
+    // outside of it
+    const def prepareIndexing(self, workspace, rootDir) {
+        return {
+            'filePaths': [...self.walkDirectory(rootDir)],
+            'modules': [],
+            'queued': {},
+            'done': 0,
+            'token': workspace.beginProgress('Indexing')
+        }
+    }
 
-        for let filePath in filePaths {
+    // Indexes one file or module, returns false once there is nothing left
+    const def indexNext(self, config, workspace, indexing) {
+        let filePaths = indexing['filePaths']
+        let modules = indexing['modules']
+        let queued = indexing['queued']
+        let done = indexing['done']
+
+        if done < filePaths.size() {
+            let filePath = filePaths[done]
             try {
                 if filePath not in self.documents {
                     if let documentInfo = self.loadFromCache(config, filePath) {
@@ -105,19 +132,23 @@ load system.uri
             } catch error {
                 logger.error("Failed to index %s: %s", filePath, error.toString())
             }
-            self.reportIndexing(workspace, token, ++done, filePaths.size() + modules.size())
-        }
-
-        // The list grows while indexing, as modules load other modules
-        let index = 0
-        while index < modules.size() {
-            if let documentInfo = self.externalDocument(modules[index++]) {
+        } elif done - filePaths.size() < modules.size() {
+            // The list grows while indexing, as modules load other modules
+            if let documentInfo = self.externalDocument(modules[done - filePaths.size()]) {
                 self.queueExternalModules(documentInfo, modules, queued)
             }
-            self.reportIndexing(workspace, token, ++done, filePaths.size() + modules.size())
         }
 
-        workspace.endProgress(token)
+        let total = filePaths.size() + modules.size()
+        if done < total {
+            indexing['done'] = ++done
+            self.reportIndexing(workspace, indexing['token'], done, total)
+        }
+        if done < total {
+            return true
+        }
+        workspace.endProgress(indexing['token'])
+        return false
     }
 
     - final const def queueExternalModules(self, documentInfo, modules, queued) {
@@ -1646,5 +1677,6 @@ load system.uri
 
     - final documents = {}
     - final externalDocuments = {}
+    - final pendingIndexing = {}
     - final scannedWorkspaceRoots = {}
 }

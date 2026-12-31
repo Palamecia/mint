@@ -197,6 +197,11 @@
 		},
 		"commands": [
 			{
+				"command": "extension.mint.restartServer",
+				"title": "Restart Language Server",
+				"category": "Mint"
+			},
+			{
 				"command": "extension.mint.debugEditorContents",
 				"title": "Debug File",
 				"category": "Mint Debug",

@@ -71,6 +71,19 @@ const auto io_error = mint::Symbol("IOError");
 
 }
 
+template<typename... Values>
+mint::Reference make_io_status(mint::FunctionHelper& helper, const mint::Symbol& status, Values&&... values) {
+	return mint::create_iterator_from(helper.cursor(),
+	    helper.reference(mint_network::symbols::network)
+	        .member(mint_network::symbols::socket)
+	        .member(mint_network::symbols::io_status)
+	        .member(status)
+	        .share(),
+	    std::forward<Values>(values)...);
+}
+
+mint::Reference make_io_error(mint::FunctionHelper& helper, int error);
+
 enum sockopt_bool : int { // NOLINT
 	sockopt_false = 0,
 	sockopt_true = 1,

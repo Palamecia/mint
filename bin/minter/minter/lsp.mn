@@ -103,6 +103,8 @@ load minter.config
 			try {
 				if let message = self.jsonRpcStream.read() {
 					await self.consume(message)
+				} else {
+					self.idle()
 				}
 			} catch error {
 				logger.error("Failed to read from stream: %s", error.toString())
@@ -110,6 +112,35 @@ load minter.config
 					logger.error("Document error: %s", error.getError())
 				}
 				// Continue trying to read despite errors
+			}
+		}
+	}
+
+	// Work done when no message is waiting: the delayed lints first, then one
+	// step of the background work of the plugins
+	- const def idle(self) {
+		let elapsedLints = [for let (docUri, timer) in self.pendingLints => if not timer.isRunning() => docUri]
+		for let docUri in elapsedLints {
+			self.pendingLints.remove(docUri)
+			self.lint(docUri, false)
+		}
+
+		if self.idleWorkspaces.isEmpty() {
+			System.sleep(10)
+			return none
+		}
+		let rootUri = self.idleWorkspaces[0]
+		var pending = false
+		for let result in self.hook('onIdle', rootUri) {
+			if result {
+				pending = true
+			}
+		}
+		if not pending {
+			self.idleWorkspaces.remove(0)
+			// The open documents may have been analyzed with a partial index
+			for let (docUri, _) in self.openDocuments {
+				self.scheduleLint(docUri)
 			}
 		}
 	}
@@ -372,6 +403,7 @@ load minter.config
 	- const async def rpc_initialized(self, params) {
 		for let (rootUri, _) in self.workspaces {
 			self.hook('onInitialized', rootUri)
+			self.idleWorkspaces << rootUri
 		}
 	}
 
@@ -393,6 +425,9 @@ load minter.config
 	- const async def rpc_textDocument_didClose(self, params) {
 		var textDocument = params['textDocument']
 		self.cancelPendingLint(textDocument['uri'])
+		if textDocument['uri'] in self.openDocuments {
+			self.openDocuments.remove(textDocument['uri'])
+		}
 		if let workspace = self.getWorkspaceFromUrl(textDocument['uri']) {
 			workspace.publishDiagnostics(textDocument['uri'], [])
 			workspace.removeDocument(textDocument['uri'])
@@ -402,6 +437,7 @@ load minter.config
 	- const async def rpc_textDocument_didOpen(self, params) {
 		var textDocument = params['textDocument']
 		self.cancelPendingLint(textDocument['uri'])
+		self.openDocuments[textDocument['uri']] = true
 		if let workspace = self.getWorkspaceFromUrl(textDocument['uri']) {
 			workspace.createDocument(textDocument['uri'], textDocument['text'], textDocument.get('version'))
 		}
@@ -641,6 +677,7 @@ load minter.config
 	}
 
 	- const async def rpc_shutdown(self, params) {
+		self.idleWorkspaces = []
 		for workspace in self.workspaces.values() {
 			workspace.close()
 		}
@@ -679,39 +716,17 @@ load minter.config
 		}
 	}
 
+	// The lint runs once the document has not changed for a short while
 	- const def scheduleLint(self, docUri) {
-		if docUri in self.pendingLints {
-			self.pendingLints[docUri]['generation']++
-			return none
+		if docUri not in self.pendingLints {
+			self.pendingLints[docUri] = System.Timer()
 		}
-
-		let pending = {
-			'generation': 1,
-			'timer': System.AsyncTimer(self.scheduler)
-		}
-		self.pendingLints[docUri] = pending
-		self.scheduler.spawn(self.debounceLint(docUri, pending))
+		self.pendingLints[docUri].start(300)
 	}
 
 	- const def cancelPendingLint(self, docUri) {
 		if docUri in self.pendingLints {
 			self.pendingLints.remove(docUri)
-		}
-	}
-
-	- const async def debounceLint(self, docUri, pending) {
-		while docUri in self.pendingLints and self.pendingLints[docUri] is pending {
-			let generation = pending['generation']
-			await pending['timer'].wait(300)
-
-			if docUri not in self.pendingLints or self.pendingLints[docUri] is not pending {
-				return none
-			}
-			if pending['generation'] == generation {
-				self.pendingLints.remove(docUri)
-				self.lint(docUri, false)
-				return none
-			}
 		}
 	}
 
@@ -721,6 +736,8 @@ load minter.config
 
 	- final scheduler: Runtime.Scheduler? = none
 	- final pendingLints = {}
+	- final idleWorkspaces = []
+	- final openDocuments = {}
 	- final watchingThread: System.Thread? = none
 	- final workspaces = {}
 	- final uriWorkspaceMapper = {}

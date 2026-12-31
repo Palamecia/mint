@@ -99,9 +99,6 @@ mint::Reference mint_tcp_socket_send(mint::FunctionHelper& helper, const mint::R
 
 	const auto socket_fd = std::bit_cast<SOCKET>(mint::to_handle(socket));
 	auto& buf = buffer.data<mint::LibObject<std::vector<std::uint8_t>>>().value;
-	const auto io_status = helper.reference(mint_network::symbols::network)
-	                           .member(mint_network::symbols::socket)
-	                           .member(mint_network::symbols::io_status);
 
 #ifdef MINT_OS_WINDOWS
 	const auto flags = 0;
@@ -120,21 +117,17 @@ mint::Reference mint_tcp_socket_send(mint::FunctionHelper& helper, const mint::R
 		case EINPROGRESS:
 		case EWOULDBLOCK:
 			mint_network::SocketManager::instance().set_socket_blocked(socket_fd, true);
-			return mint::create_iterator_from(helper.cursor(),
-			    io_status.member(mint_network::symbols::io_would_block).share());
+			return mint_network::make_io_status(helper, mint_network::symbols::io_would_block);
 		case EPIPE:
-			return mint::create_iterator_from(helper.cursor(),
-			    io_status.member(mint_network::symbols::io_closed).share());
+			return mint_network::make_io_status(helper, mint_network::symbols::io_closed);
 		default:
-			return mint::create_iterator_from(helper.cursor(),
-			    io_status.member(mint_network::symbols::io_error).share(), mint::create_number(error));
+			return mint_network::make_io_error(helper, error);
 		}
 		break;
 	case 0:
-		return mint::create_iterator_from(helper.cursor(), io_status.member(mint_network::symbols::io_closed).share());
-		break;
+		return mint_network::make_io_status(helper, mint_network::symbols::io_closed);
 	default:
-		return mint::create_iterator_from(helper.cursor(), io_status.member(mint_network::symbols::io_success).share(),
+		return mint_network::make_io_status(helper, mint_network::symbols::io_success,
 		    mint::create_signed_number(bytes_transferred));
 	}
 
@@ -252,9 +245,6 @@ mint::Reference mint_tcp_socket_recv(mint::FunctionHelper& helper, const mint::R
 
 	const auto socket_fd = std::bit_cast<SOCKET>(mint::to_handle(socket));
 	auto& buf = buffer.data<mint::LibObject<std::vector<std::uint8_t>>>().value;
-	const auto io_status = helper.reference(mint_network::symbols::network)
-	                           .member(mint_network::symbols::socket)
-	                           .member(mint_network::symbols::io_status);
 
 	socklen_t length = 0;
 #ifdef MINT_OS_UNIX
@@ -267,8 +257,7 @@ mint::Reference mint_tcp_socket_recv(mint::FunctionHelper& helper, const mint::R
 		length = static_cast<socklen_t>(value);
 	}
 	else {
-		return mint::create_iterator_from(helper.cursor(), io_status.member(mint_network::symbols::io_error).share(),
-		    mint::create_number(errno));
+		return mint_network::make_io_error(helper, errno);
 	}
 #endif
 
@@ -288,21 +277,18 @@ mint::Reference mint_tcp_socket_recv(mint::FunctionHelper& helper, const mint::R
 		case EINPROGRESS:
 		case EWOULDBLOCK:
 			mint_network::SocketManager::instance().set_socket_blocked(socket_fd, true);
-			return mint::create_iterator_from(helper.cursor(),
-			    io_status.member(mint_network::symbols::io_would_block).share());
+			return mint_network::make_io_status(helper, mint_network::symbols::io_would_block);
 		case EPIPE:
-			return mint::create_iterator_from(helper.cursor(),
-			    io_status.member(mint_network::symbols::io_closed).share());
+			return mint_network::make_io_status(helper, mint_network::symbols::io_closed);
 		default:
-			return mint::create_iterator_from(helper.cursor(),
-			    io_status.member(mint_network::symbols::io_error).share(), mint::create_number(error));
+			return mint_network::make_io_error(helper, error);
 		}
 		break;
 	case 0:
-		return mint::create_iterator_from(helper.cursor(), io_status.member(mint_network::symbols::io_closed).share());
+		return mint_network::make_io_status(helper, mint_network::symbols::io_closed);
 	default:
 		buf.append_range(std::span(local_buffer.get(), bytes_transferred));
-		return mint::create_iterator_from(helper.cursor(), io_status.member(mint_network::symbols::io_success).share());
+		return mint_network::make_io_status(helper, mint_network::symbols::io_success);
 	}
 
 	return {};
@@ -422,9 +408,6 @@ mint::Reference mint_tcp_socket_recv_some(mint::FunctionHelper& helper, const mi
 
 	const auto socket_fd = std::bit_cast<SOCKET>(mint::to_handle(socket));
 	auto& buf = buffer.data<mint::LibObject<std::vector<std::uint8_t>>>().value;
-	const auto io_status = helper.reference(mint_network::symbols::network)
-	                           .member(mint_network::symbols::socket)
-	                           .member(mint_network::symbols::io_status);
 
 	const auto length = mint::to_integer<socklen_t>(helper.cursor(), count);
 
@@ -440,22 +423,19 @@ mint::Reference mint_tcp_socket_recv_some(mint::FunctionHelper& helper, const mi
 		case EINPROGRESS:
 		case EWOULDBLOCK:
 			mint_network::SocketManager::instance().set_socket_blocked(socket_fd, true);
-			return mint::create_iterator_from(helper.cursor(),
-			    io_status.member(mint_network::symbols::io_would_block).share());
+			return mint_network::make_io_status(helper, mint_network::symbols::io_would_block);
 		case EPIPE:
-			return mint::create_iterator_from(helper.cursor(),
-			    io_status.member(mint_network::symbols::io_closed).share());
+			return mint_network::make_io_status(helper, mint_network::symbols::io_closed);
 		default:
-			return mint::create_iterator_from(helper.cursor(),
-			    io_status.member(mint_network::symbols::io_error).share(), mint::create_number(error));
+			return mint_network::make_io_error(helper, error);
 			break;
 		}
 		break;
 	case 0:
-		return mint::create_iterator_from(helper.cursor(), io_status.member(mint_network::symbols::io_closed).share());
+		return mint_network::make_io_status(helper, mint_network::symbols::io_closed);
 	default:
 		buf.append_range(std::span(local_buffer.get(), bytes_transferred));
-		return mint::create_iterator_from(helper.cursor(), io_status.member(mint_network::symbols::io_success).share());
+		return mint_network::make_io_status(helper, mint_network::symbols::io_success);
 	}
 
 	return {};

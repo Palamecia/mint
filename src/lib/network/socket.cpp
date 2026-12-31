@@ -90,6 +90,10 @@ constexpr auto* sockopt_cast(auto* value) {
 
 }
 
+mint::Reference mint_network::make_io_error(mint::FunctionHelper& helper, int error) {
+	return make_io_status(helper, mint_network::symbols::io_error, mint::create_number(error));
+}
+
 #ifdef MINT_OS_WINDOWS
 mint_network::SocketManager::SocketManager() :
     _wsa_data {} {
@@ -703,10 +707,6 @@ mint::Reference mint_socket_bind(mint::Cursor& /*cursor*/, const mint::Reference
 mint::Reference mint_socket_connect(mint::FunctionHelper& helper, const mint::Reference& socket,
     const mint::Reference& endpoint) {
 
-	const auto io_status = helper.reference(mint_network::symbols::network)
-	                           .member(mint_network::symbols::socket)
-	                           .member(mint_network::symbols::io_status);
-
 	try {
 
 		const auto socket_fd = std::bit_cast<SOCKET>(mint::to_handle(socket));
@@ -719,23 +719,19 @@ mint::Reference mint_socket_connect(mint::FunctionHelper& helper, const mint::Re
 		mint::lock_processor();
 
 		if (connect_result == 0) {
-			return mint::create_iterator_from(helper.cursor(),
-			    io_status.member(mint_network::symbols::io_success).share());
+			return mint_network::make_io_status(helper, mint_network::symbols::io_success);
 		}
 		switch (const int error = mint_network::errno_from_socket_last_error()) {
 		case EINPROGRESS:
 		case EWOULDBLOCK:
 			mint_network::SocketManager::instance().set_socket_blocked(socket_fd, true);
-			return mint::create_iterator_from(helper.cursor(),
-			    io_status.member(mint_network::symbols::io_would_block).share());
+			return mint_network::make_io_status(helper, mint_network::symbols::io_would_block);
 		default:
-			return mint::create_iterator_from(helper.cursor(),
-			    io_status.member(mint_network::symbols::io_error).share(), mint::create_number(error));
+			return mint_network::make_io_error(helper, error);
 		}
 	}
 	catch (const std::system_error& error) {
-		mint::create_iterator_from(helper.cursor(), io_status.member(mint_network::symbols::io_error).share(),
-		    mint::create_number(error.code().value()));
+		return mint_network::make_io_error(helper, error.code().value());
 	}
 	return {};
 }
@@ -917,13 +913,8 @@ mint::Reference mint_socket_connect_async(mint::FunctionHelper& helper, mint::Re
 
 mint::Reference mint_socket_finalize_connection(mint::FunctionHelper& helper, const mint::Reference& socket) {
 
-	mint::Reference result = mint::create_iterator(helper.cursor().program());
-
 	int socket_error = EINVAL;
 	const auto socket_fd = std::bit_cast<SOCKET>(mint::to_handle(socket));
-	const auto io_status = helper.reference(mint_network::symbols::network)
-	                           .member(mint_network::symbols::socket)
-	                           .member(mint_network::symbols::io_status);
 
 	try {
 		socket_error = mint_network::get_socket_option<int>(socket_fd, SO_ERROR);
@@ -934,24 +925,17 @@ mint::Reference mint_socket_finalize_connection(mint::FunctionHelper& helper, co
 
 	switch (socket_error) {
 	case 0:
-		iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-		    io_status.member(mint_network::symbols::io_success).share());
-		break;
+		return mint_network::make_io_status(helper, mint_network::symbols::io_success);
 	case EALREADY:
 	case EINPROGRESS:
 	case EWOULDBLOCK:
-		iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-		    io_status.member(mint_network::symbols::io_would_block).share());
 		mint_network::SocketManager::instance().set_socket_blocked(socket_fd, true);
-		break;
+		return mint_network::make_io_status(helper, mint_network::symbols::io_would_block);
 	default:
-		iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-		    io_status.member(mint_network::symbols::io_error).share());
-		iterator_yield(helper.cursor(), result.data<mint::Iterator>(), mint::create_number(socket_error));
-		break;
+		return mint_network::make_io_error(helper, socket_error);
 	}
 
-	return result;
+	return {};
 }
 
 mint::Reference mint_socket_listen(mint::Cursor& cursor, const mint::Reference& socket, const mint::Reference& backlog) {
@@ -969,47 +953,33 @@ mint::Reference mint_socket_listen(mint::Cursor& cursor, const mint::Reference& 
 
 mint::Reference mint_socket_shutdown(mint::FunctionHelper& helper, const mint::Reference& socket) {
 
-	mint::Reference result = mint::create_iterator(helper.cursor().program());
-
 #ifdef MINT_OS_WINDOWS
 	const int how = SD_BOTH;
 #else
 	const int how = SHUT_RDWR;
 #endif
 	const auto socket_fd = std::bit_cast<SOCKET>(mint::to_handle(socket));
-	const auto io_status = helper.reference(mint_network::symbols::network)
-	                           .member(mint_network::symbols::socket)
-	                           .member(mint_network::symbols::io_status);
 
 	mint::unlock_processor();
 	const auto shutdown_result = ::shutdown(socket_fd, how);
 	mint::lock_processor();
 
 	if (shutdown_result == 0) {
-		iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-		    io_status.member(mint_network::symbols::io_success).share());
-	}
-	else {
-		switch (const int error = mint_network::errno_from_socket_last_error()) {
-		case EINPROGRESS:
-		case EWOULDBLOCK:
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-			    io_status.member(mint_network::symbols::io_would_block).share());
-			mint_network::SocketManager::instance().set_socket_blocked(socket_fd, true);
-			break;
-		case ENOTCONN:
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-			    io_status.member(mint_network::symbols::io_closed).share());
-			break;
-		default:
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-			    io_status.member(mint_network::symbols::io_error).share());
-			iterator_yield(helper.cursor(), result.data<mint::Iterator>(), mint::create_number(error));
-			break;
-		}
+		return mint_network::make_io_status(helper, mint_network::symbols::io_success);
 	}
 
-	return result;
+	switch (const int error = mint_network::errno_from_socket_last_error()) {
+	case EINPROGRESS:
+	case EWOULDBLOCK:
+		mint_network::SocketManager::instance().set_socket_blocked(socket_fd, true);
+		return mint_network::make_io_status(helper, mint_network::symbols::io_would_block);
+	case ENOTCONN:
+		return mint_network::make_io_status(helper, mint_network::symbols::io_closed);
+	default:
+		return mint_network::make_io_error(helper, error);
+	}
+
+	return {};
 }
 
 mint::Reference mint_socket_close(mint::Cursor& /*cursor*/, const mint::Reference& socket) {

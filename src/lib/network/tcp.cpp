@@ -54,6 +54,7 @@
 #include <minwindef.h>
 #else
 #ifdef MINT_OS_LINUX
+#include <asm-generic/ioctls.h>
 #include <asm-generic/socket.h>
 #include <linux/sockios.h>
 #include <unistd.h>
@@ -249,8 +250,7 @@ mint::Reference mint_tcp_socket_recv(mint::FunctionHelper& helper, const mint::R
 	socklen_t length = 0;
 #ifdef MINT_OS_UNIX
 	if (ioctl(socket_fd, FIONREAD, &length) == -1) {
-		return mint::create_iterator_from(helper.cursor(), io_status.member(mint_network::symbols::io_error).share(),
-		    mint::create_number(errno));
+		return mint_network::make_io_error(helper, errno);
 	}
 #else
 	if (u_long value = 0; ioctlsocket(socket_fd, FIONREAD, &value) == 0) {

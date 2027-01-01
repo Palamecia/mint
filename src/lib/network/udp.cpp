@@ -58,8 +58,9 @@
 #include <ws2tcpip.h>
 #else
 #ifdef MINT_OS_LINUX
-#include <linux/sockios.h>
+#include <asm-generic/ioctls.h>
 #include <asm-generic/socket.h>
+#include <linux/sockios.h>
 #else
 #include <sys/ioctl.h>
 #endif
@@ -293,10 +294,7 @@ mint::Reference mint_udp_socket_recvfrom(mint::FunctionHelper& helper, const min
 	socklen_t length = 0;
 #ifdef MINT_OS_UNIX
 	if (ioctl(socket_fd, FIONREAD, &length) == -1) {
-		iterator_yield(helper.cursor(), result.data<mint::Iterator>(),
-		    io_status.member(mint_network::symbols::io_error).share());
-		iterator_yield(helper.cursor(), result.data<mint::Iterator>(), mint::create_number(errno));
-		return result;
+		return mint_network::make_io_error(helper, errno);
 	}
 #else
 	if (u_long value = 0; ioctlsocket(socket_fd, FIONREAD, &value) == 0) {

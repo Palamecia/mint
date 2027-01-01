@@ -35,7 +35,7 @@ load system.uri
 
 @class DefaultPlugin : MintLspPlugin {
 
-    @const ParserCacheVersion = 6
+    @const ParserCacheVersion = 7
 
     // Only prepares the indexing, done step by step by 'onIdle' so that the
     // server stays responsive
@@ -484,13 +484,36 @@ load system.uri
         }
     }
 
+    // An alias of a package, class or enum stands for it, any other constant
+    // for itself
+    - final const def followAlias(self, names, scopes, items, depth) {
+        if items.isEmpty() or depth > 10 {
+            return items
+        }
+        if let target = items[0].get('alias') {
+            let targetItems = self.findDeclarations(names, scopes, target.split('.'), depth + 1)
+            if not targetItems.isEmpty() {
+                switch targetItems[0].get('kind') {
+                case DefaultPlugin.Parser.SymbolKind.Package:
+                case DefaultPlugin.Parser.SymbolKind.Class:
+                case DefaultPlugin.Parser.SymbolKind.Enum:
+                    return targetItems
+                default:
+                    break
+                }
+            }
+        }
+        return items
+    }
+
     // Looks a name up in the members of a definition and of its base classes
-    - final const def findMembers(self, names, scope, name, depth = 0) {
+    - final const def findMembers(self, names, scope, name, depth = 0, aliasDepth = 0) {
         if let items = scope.get('definitions', {}).get(name) {
             return items
         }
         if let variable = scope.get('variables', {}).get(name) {
-            return [variable]
+            // The target is named from the scope declaring the alias
+            return self.followAlias(names, [scope], [variable], aliasDepth)
         }
         if depth < 10 {
             for let base in scope.get('bases', []) {
@@ -507,22 +530,22 @@ load system.uri
 
     // Returns the declarations of a qualified name, searched from the innermost
     // scope to the visible modules
-    - final const def findDeclarations(self, names, scopes, path) {
+    - final const def findDeclarations(self, names, scopes, path, aliasDepth = 0) {
         var items = []
         for let scope in scopes {
-            items = self.findMembers(names, scope, path[0], 10)
+            items = self.findMembers(names, scope, path[0], 10, aliasDepth)
             if not items.isEmpty() {
                 break
             }
         }
         if items.isEmpty() {
-            items = names.get(path[0], [])
+            items = self.followAlias(names, [], names.get(path[0], []), aliasDepth)
         }
         let index = 1
         while index < path.size() and not items.isEmpty() {
             let members = []
             for let item in items {
-                for let member in self.findMembers(names, item, path[index]) {
+                for let member in self.findMembers(names, item, path[index], 0, aliasDepth) {
                     members << member
                 }
             }
@@ -539,7 +562,8 @@ load system.uri
         // A local variable hides the other declarations, its members are those
         // of its type
         if not scopes.isEmpty() {
-            if let variable = scopes[0].get('variables', {}).get(path[0]) {
+            let variable = scopes[0].get('variables', {}).get(path[0])
+            if variable and not variable.get('alias') {
                 if path.size() == 1 {
                     return variable.get('constant') ? ['variable', true] : none
                 }
@@ -1174,6 +1198,7 @@ load system.uri
             self.typeAnnotationText = ''
             self.previousType = none
             self.constDeclaration = false
+            self.aliasCandidate = none
             self.occurrences = []
             self.lastSymbol = none
             self.depth = 0
@@ -1208,6 +1233,27 @@ load system.uri
             }
             let previousType = self.previousType
             self.previousType = type
+            // A constant initialized with a qualified name only may be an alias
+            if self.aliasCandidate {
+                var (entry, expected) = [self.aliasCandidate['entry'], self.aliasCandidate['expected']]
+                if expected == 'equal' and type == LexicalHandler.Token.Equal {
+                    self.aliasCandidate['expected'] = 'name'
+                } elif expected == 'name' and type == LexicalHandler.Token.Symbol {
+                    entry['alias'] = entry.get('alias', '') + token
+                    self.aliasCandidate['expected'] = 'dot'
+                } elif expected == 'dot' and type == LexicalHandler.Token.Dot {
+                    entry['alias'] = entry['alias'] + token
+                    self.aliasCandidate['expected'] = 'name'
+                } else {
+                    // Anything else than the end of the statement makes it an
+                    // expression
+                    if type != LexicalHandler.Token.LineEnd and type != LexicalHandler.Token.CloseBrace and 'alias' in entry {
+                        entry.remove('alias')
+                    }
+                    self.aliasCandidate = none
+                }
+            }
+
             if type == LexicalHandler.Token.Const {
                 self.constDeclaration = true
             } elif type == LexicalHandler.Token.LineEnd {
@@ -1397,6 +1443,10 @@ load system.uri
                         // logger.debug("Found class member '%s' (line: %d, character: %d)", token, self.lineNumber - 1, offset - self.lineOffset)
                         // Names before the class body are its base classes
                         if not self.context['block'] {
+                            break
+                        }
+                        // Names in an initialization value are not fields
+                        if previousType == LexicalHandler.Token.Equal or previousType == LexicalHandler.Token.Dot {
                             break
                         }
                         self.pendingVariable = self.createDefinition(token, DefaultPlugin.Parser.SymbolKind.Field, self.lineNumber - 1, offset - self.lineOffset)
@@ -1704,7 +1754,7 @@ load system.uri
             var variables = self.context ? self.context['definition']['variables'] : self.variables
             let constant = self.constDeclaration
             self.constDeclaration = false
-            return variables[token] = {
+            let entry = variables[token] = {
                 'constant': constant,
                 'kind': kind,
                 'line': line,
@@ -1712,6 +1762,10 @@ load system.uri
                 'length': token.utf8ByteCount(),
                 'global': self.globalDeclaration
             }
+            if constant and self.getState() == DefaultPlugin.Parser.State.ExpectVariable {
+                self.aliasCandidate = { 'entry': entry, 'expected': 'equal' }
+            }
+            return entry
         }
 
         - final const def isInList(const self) {
@@ -1905,6 +1959,7 @@ load system.uri
         - final depth = 0
         - final globalDeclaration = false
         - final constDeclaration = false
+        - final aliasCandidate = none
         var occurrences = []
         - final forTargets = none
     }

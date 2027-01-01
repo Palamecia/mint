@@ -27,16 +27,19 @@
 		"url": "https://github.com/Palamecia/mint/issues"
 	},
 	"scripts": {
-		"vscode:prepublish": "npm run compile",
-		"compile": "tsc -b",
-		"watch": "tsc -b -w",
+		"vscode:prepublish": "npm run check-types && npm run bundle -- --minify",
+		"check-types": "tsc -p client --noEmit",
+		"bundle": "esbuild client/src/extension.ts --bundle --outfile=client/out/extension.js --external:vscode --format=cjs --platform=node --target=node20",
+		"compile": "npm run check-types && npm run bundle -- --sourcemap",
+		"watch": "npm run bundle -- --sourcemap --watch",
 		"lint": "eslint ./client/src",
-		"postinstall": "pushd client && npm install && popd"
+		"postinstall": "cd client && npm install"
 	},
 	"devDependencies": {
 		"@eslint/js": "^9.39.0",
 		"@types/mocha": "^10.0.10",
 		"@types/node": "^22.15.0",
+		"esbuild": "^0.28.2",
 		"eslint": "^9.39.0",
 		"mocha": "^11.4.0",
 		"typescript": "^5.9.3",

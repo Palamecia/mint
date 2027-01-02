@@ -484,6 +484,17 @@ load system.uri
         }
     }
 
+    - final const def isTypeKind(const self, kind) {
+        switch kind {
+        case DefaultPlugin.Parser.SymbolKind.Package:
+        case DefaultPlugin.Parser.SymbolKind.Class:
+        case DefaultPlugin.Parser.SymbolKind.Enum:
+            return true
+        default:
+            return false
+        }
+    }
+
     // An alias of a package, class or enum stands for it, any other constant
     // for itself
     - final const def followAlias(self, names, scopes, items, depth) {
@@ -575,7 +586,32 @@ load system.uri
             }
         }
 
-        for let item in self.findDeclarations(names, scopes, path) {
+        var items = self.findDeclarations(names, scopes, path)
+        // The standard library declares conversion functions named after the
+        // types: a type annotation only designates a type
+        if occurrence['isType'] {
+            items = [for let item in items => if self.isTypeKind(item.get('kind')) => item]
+            if items.isEmpty() and path.size() == 1 {
+                switch path[0] {
+                case 'number':
+                case 'boolean':
+                case 'string':
+                case 'regex':
+                case 'array':
+                case 'hash':
+                case 'iterator':
+                case 'object':
+                case 'function':
+                case 'library':
+                case 'libobject':
+                    return ['type', false]
+                default:
+                    return none
+                }
+            }
+        }
+
+        for let item in items {
             let constant = item.get('constant', false)
             switch item.get('kind') {
             case DefaultPlugin.Parser.SymbolKind.Package:
@@ -1708,7 +1744,8 @@ load system.uri
                     'path': context + token,
                     'offset': offset,
                     'length': token.utf8ByteCount(),
-                    'scopes': scopes
+                    'scopes': scopes,
+                    'isType': self.getState() == DefaultPlugin.Parser.State.ExpectType
                 }
             }
 

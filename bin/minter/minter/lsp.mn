@@ -773,7 +773,7 @@ load minter.config
 	- final scheduler: Runtime.Scheduler? = none
 	- final pendingLints = {}
 	- const def semanticTokenTypes(const self) {
-		return ['namespace', 'class', 'enum', 'enumMember', 'function', 'method', 'property', 'variable']
+		return ['namespace', 'class', 'enum', 'enumMember', 'function', 'method', 'property', 'variable', 'type']
 	}
 	- final idleWorkspaces = []
 	- final openDocuments = {}
